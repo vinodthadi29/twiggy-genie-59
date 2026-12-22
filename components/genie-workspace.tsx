@@ -2,16 +2,13 @@
 
 import {
   Activity,
-  ArrowDownRight,
   ArrowUpRight,
   AudioLines,
   BookOpenCheck,
   Braces,
   Check,
-  ChevronDown,
   CircleDot,
   Clock3,
-  Code2,
   Database,
   FileCheck2,
   GitBranch,
@@ -19,7 +16,6 @@ import {
   LockKeyhole,
   MessageSquareText,
   Radio,
-  Search,
   ShieldCheck,
   Sparkles,
   Utensils,
@@ -30,7 +26,7 @@ const systems = [
     title: 'Commerce API',
     detail: 'Restaurants, menus, cart, orders & delivery',
     icon: Database,
-    state: 'Foundation',
+    state: 'Contracts',
   },
   {
     title: 'Remote MCP',
@@ -52,13 +48,14 @@ const buildSteps = [
   { label: 'Safety-checked commerce services', complete: false },
   { label: 'Remote MCP transport & tools', complete: false },
   { label: 'Streaming agent & intent evaluation', complete: false },
+  { label: 'Production hardening & deployment', complete: false },
 ]
 
 export function GenieWorkspace() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="hidden w-[252px] shrink-0 flex-col border-r border-border bg-sidebar px-5 py-6 lg:flex">
+        <aside className="hidden w-[252px] shrink-0 flex-col border-r border-border bg-sidebar px-5 py-6 md:flex">
           <a href="#home" className="mb-10 flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Sparkles aria-hidden="true" className="size-5" />
@@ -92,7 +89,7 @@ export function GenieWorkspace() {
             <div className="mb-3 flex items-center gap-2 text-sm font-medium">
               <ShieldCheck aria-hidden="true" className="size-4 text-primary" /> Safety first
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">Order safeguards will be enforced by commerce services, never delegated to the model.</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">Planned: enforce order safeguards in commerce services, never delegate them to the model.</p>
           </div>
         </aside>
 
@@ -111,6 +108,14 @@ export function GenieWorkspace() {
             </div>
           </header>
 
+          <nav aria-label="Main navigation" className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 md:hidden">
+            <a href="#overview" aria-current="page" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"><Layers3 aria-hidden="true" className="size-4" /> Overview</a>
+            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><Utensils aria-hidden="true" className="size-4" /> Commerce</a>
+            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><Radio aria-hidden="true" className="size-4" /> MCP</a>
+            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><AudioLines aria-hidden="true" className="size-4" /> Agent</a>
+            <a href="#evaluation" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><BookOpenCheck aria-hidden="true" className="size-4" /> Evaluations</a>
+          </nav>
+
           <div id="overview" className="mb-9 flex flex-col justify-between gap-6 xl:flex-row xl:items-end">
             <div className="max-w-3xl">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground">
@@ -119,11 +124,10 @@ export function GenieWorkspace() {
               <h1 className="text-balance text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Crave it. Say it. <span className="text-primary">Genie it.</span></h1>
               <p className="mt-4 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">A thoughtful food-ordering agent, backed by real commerce tools and safety checks at every step.</p>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
               <GitBranch aria-hidden="true" className="size-4 text-primary" />
               <span>Build status</span>
               <span className="ml-2 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">Foundation</span>
-              <ChevronDown aria-hidden="true" className="size-4" />
             </div>
           </div>
 
@@ -140,14 +144,14 @@ export function GenieWorkspace() {
               <div className="mt-7 flex items-end justify-between gap-4">
                 <div>
                   <div className="text-4xl font-semibold tracking-tight">01 <span className="text-lg font-normal text-primary-foreground/60">/ 06</span></div>
-                  <p className="mt-1 text-xs text-primary-foreground/70">Foundation milestones</p>
+                  <p className="mt-1 text-xs text-primary-foreground/70">Implementation phases</p>
                 </div>
                 <div className="flex items-center gap-2 rounded-lg bg-primary-foreground/10 px-3 py-2 text-xs">
-                  <LockKeyhole aria-hidden="true" className="size-4" /> Guardrails live in backend
+                  <LockKeyhole aria-hidden="true" className="size-4" /> Guardrails planned for backend
                 </div>
               </div>
-              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/20" role="progressbar" aria-label="Foundation milestones completed" aria-valuemin={0} aria-valuemax={5} aria-valuenow={1}>
-                <div className="h-full w-1/5 rounded-full bg-primary-foreground" />
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/20" role="progressbar" aria-label="Implementation phases completed" aria-valuemin={0} aria-valuemax={6} aria-valuenow={1}>
+                <div className="h-full w-1/6 rounded-full bg-primary-foreground" />
               </div>
             </section>
 

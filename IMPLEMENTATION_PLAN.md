@@ -21,10 +21,11 @@
 | Shared Zod contracts | Complete | Diet, city, profile, restaurant, dish, order status and API error types in `lib/types.ts`. |
 | Server environment validation | Complete | Zod parsing and required-key helper in `lib/env.ts`; credentials are not rendered to the browser. |
 | Shared application errors | Complete | Typed error/status mapping and safe public error response helper in `lib/errors.ts`. |
-| Supabase connection | Complete | Integration reports connected. |
-| Supabase schema lookup | Blocked | The integration status call returned a schema lookup error. No schema has been assumed or queried. |
-| Type check / build | Pending | Run after foundation changes; report exact result below. |
-| Development preview | Pending | Reuse the existing preview service; verify the rendered app after changes. |
+| Supabase connection | Complete | Integration reports connected; URL, publishable/anon, secret/service-role, project-ref, JWT-secret and auth-redirect variable names are injected. Vercel AI Gateway is also connected. |
+| Supabase schema lookup | Blocked | The integration status call returned a schema lookup error. No application code depends on assumed tables or columns. Retry live schema discovery before database implementation. |
+| Type check | Complete | `pnpm exec tsc --noEmit` passed. |
+| Production build | Complete | `pnpm build` passed. |
+| Development preview | Complete | Reused healthy `preview` service on port 3000; browser snapshot and 966×609 desktop plus 375×812 mobile light-mode screenshots verified; full-plan link opens the current plan. |
 | Official intent evaluation | Pending | 40 source intents attached; no intent has been executed in this foundation phase. No metrics are claimed. |
 
 ## Architecture and module boundaries
@@ -57,12 +58,12 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | Requirement / acceptance criterion | Status | Verification |
 | --- | --- | --- |
 | Product is named Twiggy Genie and uses “Crave it. Say it. Genie it.” | Complete | Shown in app shell. |
-| Modular architecture separates auth, commerce, guardrails, MCP, agent, database, evaluations and UI | Complete | Module boundaries documented above; implementation of backend modules remains pending. |
+| Modular architecture separates auth, commerce, guardrails, MCP, agent, database, evaluations and UI | In progress | Module boundaries are documented above; auth, commerce, guardrails, MCP, agent, database and evaluation modules/routes remain pending. |
 | TypeScript strict mode | Complete | `tsconfig.json` has `strict: true`. |
 | Zod schemas for shared domain contracts | Complete | `lib/types.ts`; runtime check pending. |
 | Zod-based environment parsing and no browser exposure of secrets | Complete | `lib/env.ts`; integration-backed server usage pending. |
 | Shared safe error-handling foundation | Complete | `lib/errors.ts`; endpoint wiring pending. |
-| Clean, accessible, responsive application shell | In progress | Shell implemented; browser verification pending. |
+| Clean, accessible, responsive application shell | Complete | Browser snapshot and desktop viewport screenshot verified; semantic landmarks and labeled progress included. |
 | Do not claim unfinished features are implemented | Complete | This plan labels all unfinished systems and evaluations Pending. |
 
 ### B. Identity, evaluation token and authentication
@@ -144,7 +145,7 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | --- | --- | --- |
 | Next.js App Router deployment compatible with Vercel | Pending | Scaffold uses Next.js App Router; production deployment not validated. |
 | Production secrets remain server-only and are validated before use | In progress | Zod env foundation exists; concrete integrations and deployment variable names must be verified. |
-| Security headers, rate limiting, auditability, observability and abuse controls | Pending | Not implemented/reviewed. |
+| Security headers, rate limiting, auditability, observability and abuse controls | In progress | Baseline response headers are configured in `next.config.mjs`; rate limiting, auditability, observability and abuse controls remain pending. |
 | CI runs type check, tests and production build | Pending | Not implemented. |
 | No placeholder endpoints, mock MCP, fake auth, fabricated metrics or non-functional action buttons | Complete | No unfinished API endpoint or pretend auth/MCP/eval score has been added in the foundation. |
 
