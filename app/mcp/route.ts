@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod'
 import { POST as updateCartItem } from '@/app/api/cart/items/route'
 import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
+import { evaluateDishSafety, evaluateOrderBudget } from '@/lib/guardrails/food-safety'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -54,7 +55,7 @@ async function handle(request: Request) {
   }, async ({ restaurant_id, limit }) => {
     const [{ data: profile, error: profileError }, dishesResult] = await Promise.all([
       context.supabase.from('profiles').select('dietary_preference, allergens, city, budget_inr').eq('id', context.user.id).maybeSingle(),
-      context.supabase.from('dishes').select('id, restaurant_id, name, price_inr, veg_type, jain_friendly, spice_level, allergens, restaurants!inner(name, city, is_open)')
+      context.supabase.from('dishes').select('id, restaurant_id, name, price_inr, veg_type, jain_friendly, spice_level, allergens, allergens_complete, is_published, is_available, restaurants!inner(name, city, is_open, is_published)')
         .eq('is_published', true).eq('is_available', true).limit(200),
     ])
     if (profileError || dishesResult.error) return { ...result({ error: 'Menu lookup failed.' }), isError: true }
@@ -63,13 +64,9 @@ async function handle(request: Request) {
     const safeDishes = (dishesResult.data ?? []).filter((dish) => {
       if (restaurant_id && dish.restaurant_id !== restaurant_id) return false
       const restaurant = Array.isArray(dish.restaurants) ? dish.restaurants[0] : dish.restaurants
-      if (restaurant?.is_open === false) return false
       if (profile.city && restaurant?.city !== profile.city) return false
-      if (profile.budget_inr !== null && profile.budget_inr !== undefined && dish.price_inr > profile.budget_inr) return false
-      if ((dish.allergens ?? []).some((allergen: string) => (profile.allergens ?? []).includes(allergen))) return false
-      if (profile.dietary_preference === 'veg' && dish.veg_type !== 'veg') return false
-      if (profile.dietary_preference === 'jain' && (dish.veg_type !== 'veg' || !dish.jain_friendly)) return false
-      if (profile.dietary_preference === 'eggetarian' && !['veg', 'egg'].includes(dish.veg_type)) return false
+      if (evaluateDishSafety(profile, dish, restaurant, true)) return false
+      if (evaluateOrderBudget(profile, dish.price_inr)) return false
       return true
     }).slice(0, limit)
     return result(safeDishes)

@@ -19,6 +19,7 @@ export type RestaurantRecord = {
   rating: number | null
   open_hours: string | null
   is_open: boolean
+  is_published?: boolean
   price_band: number
 }
 
@@ -31,6 +32,9 @@ export type DishRecord = {
   jain_friendly: boolean
   spice_level: number
   allergens: string[]
+  allergens_complete: boolean
+  is_published?: boolean
+  is_available?: boolean
   price_inr: number
   prep_minutes: number
 }

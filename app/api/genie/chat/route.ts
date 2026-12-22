@@ -1,6 +1,7 @@
 import { streamText } from 'ai'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { evaluateDishSafety, evaluateOrderBudget } from '@/lib/guardrails/food-safety'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -46,19 +47,16 @@ export async function POST(request: Request) {
   if (userMessageError) return Response.json({ error: 'Could not save your message.' }, { status: 500 })
   await supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId)
 
-  const { data: restaurants } = await supabase.from('restaurants').select('id, name, city, cuisine, rating, is_open').eq('is_published', true).eq('city', profile.city).eq('is_open', true).limit(24)
+  const { data: restaurants } = await supabase.from('restaurants').select('id, name, city, cuisine, rating, is_open, is_published').eq('is_published', true).eq('city', profile.city).eq('is_open', true).limit(24)
   const restaurantIds = (restaurants ?? []).map((restaurant) => restaurant.id)
   const { data: dishes } = restaurantIds.length
-    ? await supabase.from('dishes').select('id, restaurant_id, name, veg_type, jain_friendly, allergens, price_inr, prep_minutes').in('restaurant_id', restaurantIds).eq('is_published', true).eq('is_available', true).limit(80)
+    ? await supabase.from('dishes').select('id, restaurant_id, name, veg_type, jain_friendly, allergens, allergens_complete, is_published, is_available, price_inr, prep_minutes').in('restaurant_id', restaurantIds).eq('is_published', true).eq('is_available', true).limit(80)
     : { data: [] }
 
-  const forbiddenAllergens = new Set((profile.allergens ?? []).map((item: string) => item.toLowerCase()))
   const eligibleDishes = (dishes ?? []).filter((dish) => {
-    if (profile.budget_inr !== null && dish.price_inr > profile.budget_inr) return false
-    if ((dish.allergens ?? []).some((item: string) => forbiddenAllergens.has(item.toLowerCase()))) return false
-    if (profile.dietary_preference === 'veg' && dish.veg_type !== 'veg') return false
-    if (profile.dietary_preference === 'jain' && (dish.veg_type !== 'veg' || !dish.jain_friendly)) return false
-    if (profile.dietary_preference === 'eggetarian' && dish.veg_type === 'nonveg') return false
+    const restaurant = (restaurants ?? []).find((item) => item.id === dish.restaurant_id)
+    if (evaluateDishSafety(profile, dish, restaurant ?? null, true)) return false
+    if (evaluateOrderBudget(profile, dish.price_inr)) return false
     return true
   })
   const eligibleRestaurants = (restaurants ?? []).filter((restaurant) => eligibleDishes.some((dish) => dish.restaurant_id === restaurant.id))

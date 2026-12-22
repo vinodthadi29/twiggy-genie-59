@@ -43,6 +43,25 @@ test('profile updates require authentication and reject cross-origin requests', 
   assert.equal(crossOrigin.status, 403)
 })
 
+test('order endpoints require authentication and reject malformed confirmation tokens', async () => {
+  const preview = await fetch(`${baseUrl}/api/orders/preview`, { method: 'POST' })
+  assert.equal(preview.status, 401)
+
+  const malformed = await fetch(`${baseUrl}/api/orders/place`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: 'not-a-capability', approveLargeOrder: true }),
+  })
+  assert.equal(malformed.status, 400)
+
+  const unauthenticated = await fetch(`${baseUrl}/api/orders/place`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: 'a'.repeat(64), approveLargeOrder: false }),
+  })
+  assert.equal(unauthenticated.status, 401)
+})
+
 test('evaluation token endpoint enforces the actual request-body limit', async () => {
   const oversizedBody = `{"padding":"${'x'.repeat(4096)}"}`
   const response = await fetch(`${baseUrl}/api/eval/token`, {

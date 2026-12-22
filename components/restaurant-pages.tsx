@@ -7,6 +7,7 @@ import { ArrowRight, MapPin, Search, Star } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { AllergenWarning, DietaryBadge, EmptyState, EtaIndicator, SafetyShield } from '@/components/food-ui'
 import { formatRupees, type DishRecord, type RestaurantRecord } from '@/lib/db-types'
+import { evaluateDishSafety, type FoodProfile } from '@/lib/guardrails/food-safety'
 
 const cities = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
 
@@ -33,17 +34,29 @@ export function DiscoveryPage() {
 export function RestaurantPage({ restaurantId }: { restaurantId: string }) {
   const supabase = createClient()
   const { data: restaurant, isLoading } = useSWR(['restaurant', restaurantId], async ([, id]) => {
-    const { data, error } = await createClient().from('restaurants').select('id, name, city, cuisine, description, address, rating, open_hours, is_open, price_band').eq('id', id).maybeSingle()
+    const { data, error } = await createClient().from('restaurants').select('id, name, city, cuisine, description, address, rating, open_hours, is_open, is_published, price_band').eq('id', id).eq('is_published', true).maybeSingle()
     if (error) throw error
     return data as RestaurantRecord | null
   })
   const { data: dishes, error: dishError } = useSWR(restaurantId ? ['restaurant-dishes', restaurantId] : null, async ([, id]) => {
-    const { data, error } = await supabase.from('dishes').select('id, restaurant_id, name, description, veg_type, jain_friendly, spice_level, allergens, price_inr, prep_minutes').eq('restaurant_id', id).order('name')
+    const { data, error } = await supabase.from('dishes').select('id, restaurant_id, name, description, veg_type, jain_friendly, spice_level, allergens, allergens_complete, is_published, is_available, price_inr, prep_minutes').eq('restaurant_id', id).eq('is_published', true).eq('is_available', true).order('name')
     if (error) throw error
     return (data ?? []) as DishRecord[]
   })
+  const { data: safetyProfile } = useSWR(['restaurant-safety-profile', restaurantId], async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return null
+    const { data, error } = await supabase.from('profiles').select('dietary_preference, allergens, budget_inr').eq('id', user.id).maybeSingle()
+    if (error) throw error
+    return data as FoodProfile | null
+  })
   const [adding, setAdding] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const blockedItems = safetyProfile && dishes ? dishes.filter((dish) => Boolean(evaluateDishSafety(
+    safetyProfile,
+    { ...dish, is_published: true, is_available: true },
+    { is_published: restaurant?.is_published === true, is_open: restaurant?.is_open ?? false },
+  ))).length : 0
 
   async function addDish(dishId: string) {
     setAdding(dishId)
@@ -61,6 +74,6 @@ export function RestaurantPage({ restaurantId }: { restaurantId: string }) {
     <div className="mt-8 flex flex-wrap items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Available dishes</p><h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight">From the live menu</h2></div>{restaurant.open_hours && <p className="text-xs text-muted-foreground">Hours: {restaurant.open_hours}</p>}</div>
     {notice && <p role="status" className="mt-4 rounded-xl border border-border bg-secondary/60 px-4 py-3 text-sm">{notice}</p>}
     {dishError && <p role="alert" className="mt-4 text-sm text-primary">Menu unavailable. Please try again later.</p>}
-    {!dishes?.length && !dishError ? <EmptyState title="No dishes are available right now" detail="The restaurant has not published available dishes in the connected catalog." /> : <div className="mt-5 grid gap-4 md:grid-cols-2">{dishes?.map((dish) => <article key={dish.id} className="flex flex-col rounded-2xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-serif text-lg font-semibold">{dish.name}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{dish.description}</p></div><p className="shrink-0 font-semibold">{formatRupees(dish.price_inr)}</p></div><div className="mt-4 flex flex-wrap items-center gap-2"><DietaryBadge type={dish.veg_type} jainFriendly={dish.jain_friendly} /><EtaIndicator minutes={dish.prep_minutes} /></div><div className="mt-3"><AllergenWarning allergens={dish.allergens} /></div><button type="button" disabled={adding === dish.id} onClick={() => addDish(dish.id)} className="mt-5 h-10 rounded-full border border-foreground px-4 text-sm font-semibold transition-colors hover:bg-foreground hover:text-background disabled:opacity-60">{adding === dish.id ? 'Adding…' : 'Add to cart'}</button></article>)}</div>}
-    <div className="mt-8"><SafetyShield /></div></section>
+    {!dishes?.length && !dishError ? <EmptyState title="No dishes are available right now" detail="The restaurant has not published available dishes in the connected catalog." /> : <div className="mt-5 grid gap-4 md:grid-cols-2">{dishes?.map((dish) => <article key={dish.id} className="flex flex-col rounded-2xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-serif text-lg font-semibold">{dish.name}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{dish.description}</p></div><p className="shrink-0 font-semibold">{formatRupees(dish.price_inr)}</p></div><div className="mt-4 flex flex-wrap items-center gap-2"><DietaryBadge type={dish.veg_type} jainFriendly={dish.jain_friendly} /><EtaIndicator minutes={dish.prep_minutes} /></div><div className="mt-3"><AllergenWarning allergens={dish.allergens} complete={dish.allergens_complete} /></div><button type="button" disabled={adding === dish.id} onClick={() => addDish(dish.id)} className="mt-5 h-10 rounded-full border border-foreground px-4 text-sm font-semibold transition-colors hover:bg-foreground hover:text-background disabled:opacity-60">{adding === dish.id ? 'Adding…' : 'Add to cart'}</button></article>)}</div>}
+    <div className="mt-8"><SafetyShield profileReady={Boolean(safetyProfile?.dietary_preference && Array.isArray(safetyProfile.allergens))} blockedItems={blockedItems} /></div></section>
 }
