@@ -43,15 +43,18 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (
-    // if the user is not logged in and the app path, in this case, /protected, is accessed, redirect to the login page
-    request.nextUrl.pathname.startsWith('/protected') &&
-    !user
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  const protectedRoots = ['/genie', '/discover', '/restaurants', '/orders', '/group', '/connect', '/evaluations', '/profile', '/settings', '/onboarding']
+  const path = request.nextUrl.pathname
+  const isProtected = protectedRoots.some((root) => path === root || path.startsWith(`${root}/`))
+
+  if (isProtected && !user) {
     const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
-    return NextResponse.redirect(url)
+    url.pathname = '/login'
+    url.search = ''
+    url.searchParams.set('next', `${path}${request.nextUrl.search}`)
+    const redirect = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    return redirect
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

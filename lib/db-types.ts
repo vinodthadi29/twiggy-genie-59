@@ -6,6 +6,7 @@ export type ProfileRecord = {
   dietary_preference: 'veg' | 'jain' | 'eggetarian' | 'nonveg' | null
   allergens: string[]
   budget_inr: number | null
+  preferred_spice_level?: number | null
 }
 
 export type RestaurantRecord = {

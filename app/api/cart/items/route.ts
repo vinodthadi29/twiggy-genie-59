@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
+import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
 
 const requestSchema = z.object({ dishId: z.string().uuid(), action: z.enum(['add', 'remove']) }).strict()
 
@@ -9,9 +9,9 @@ export async function POST(request: Request) {
   let input: z.infer<typeof requestSchema>
   try { input = requestSchema.parse(await request.json()) } catch { return Response.json({ error: 'Choose a valid menu item.' }, { status: 400 }) }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return Response.json({ error: 'Sign in before adding a dish.' }, { status: 401 })
+  const context = await getAuthenticatedUserContext(request)
+  if (!context) return Response.json({ error: 'Sign in before adding a dish.' }, { status: 401 })
+  const { user, supabase } = context
   const [{ data: profile }, { data: dish }] = await Promise.all([
     supabase.from('profiles').select('dietary_preference, allergens').eq('id', user.id).maybeSingle(),
     supabase.from('dishes').select('id, veg_type, jain_friendly, allergens').eq('id', input.dishId).eq('is_published', true).eq('is_available', true).maybeSingle(),

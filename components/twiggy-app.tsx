@@ -7,6 +7,7 @@ import useSWR from 'swr'
 import { ClipboardList, Compass, LayoutDashboard, Link2, Menu, Moon, Settings2, Sun, UsersRound, UtensilsCrossed, X } from 'lucide-react'
 import { MarketingHome } from '@/components/marketing-home'
 import { AuthForm } from '@/components/auth-form'
+import { PasswordRecoveryForm } from '@/components/password-recovery-form'
 import { OnboardingForm } from '@/components/onboarding-form'
 import { GenieWorkspace } from '@/components/genie-workspace'
 import { ConnectionsPage, EvaluationsPage, GroupOrdersPage, OrderDetailsPage, OrdersPage, ProfilePage } from '@/components/account-pages'
@@ -79,6 +80,8 @@ export function TwiggyApp({ route }: { route: string }) {
   if (!route) return <MarketingHome />
   if (route === 'login') return <AuthForm mode="login" />
   if (route === 'signup') return <AuthForm mode="signup" />
+  if (route === 'forgot-password') return <PasswordRecoveryForm mode="request" />
+  if (route === 'reset-password') return <PasswordRecoveryForm mode="reset" />
   if (route === 'onboarding') return <OnboardingForm />
   return <ApplicationShell route={route} />
 }

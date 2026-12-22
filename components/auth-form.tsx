@@ -39,7 +39,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (authError) throw authError
-        router.push('/genie')
+        const next = new URLSearchParams(window.location.search).get('next')
+        const target = next ? new URL(next, window.location.origin) : null
+        router.push(target?.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : '/genie')
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message.toLowerCase() : ''
@@ -71,6 +73,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
               {isSignup && <label className="flex flex-col gap-2 text-sm font-medium">Name <input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} maxLength={80} className="h-12 rounded-xl border border-border bg-card px-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" /></label>}
               <label className="flex flex-col gap-2 text-sm font-medium">Email address <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} className="h-12 rounded-xl border border-border bg-card px-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" /></label>
               <label className="flex flex-col gap-2 text-sm font-medium">Password <span className="flex h-12 items-center rounded-xl border border-border bg-card pr-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"><input type={showPassword ? 'text' : 'password'} autoComplete={isSignup ? 'new-password' : 'current-password'} required minLength={isSignup ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} className="h-full min-w-0 flex-1 bg-transparent px-4 outline-none" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="rounded-md p-2 text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button></span>{isSignup && <span className="text-xs font-normal text-muted-foreground">Use at least 8 characters.</span>}</label>
+              {!isSignup && <Link href="/forgot-password" className="-mt-2 self-end text-xs font-semibold text-primary hover:underline">Forgot password?</Link>}
               {error && <p role="alert" className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm leading-relaxed">{error}</p>}
               <button type="submit" disabled={pending} className="mt-1 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60">{pending ? 'One moment…' : isSignup ? 'Create my account' : 'Sign in'} {!pending && <ArrowRight aria-hidden="true" className="size-4" />}</button>
               <p className="text-center text-xs leading-relaxed text-muted-foreground">By continuing, you agree to keep your food preferences up to date. Your profile is private to your account.</p>
