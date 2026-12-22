@@ -1,244 +1,130 @@
 'use client'
 
-import {
-  Activity,
-  ArrowUpRight,
-  AudioLines,
-  BookOpenCheck,
-  Braces,
-  Check,
-  CircleDot,
-  Clock3,
-  Database,
-  FileCheck2,
-  GitBranch,
-  Layers3,
-  LockKeyhole,
-  MessageSquareText,
-  Radio,
-  ShieldCheck,
-  Sparkles,
-  Utensils,
-} from 'lucide-react'
+import Link from 'next/link'
+import { FormEvent, useState } from 'react'
+import useSWR from 'swr'
+import { ArrowUpRight, LoaderCircle, Plus, Send, ShieldCheck, ShoppingBasket, Sparkles } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { EmptyState, SafetyShield } from '@/components/food-ui'
+import { formatRupees } from '@/lib/db-types'
 
-const systems = [
-  {
-    title: 'Commerce API',
-    detail: 'Restaurants, menus, cart, orders & delivery',
-    icon: Database,
-    state: 'Contracts',
-  },
-  {
-    title: 'Remote MCP',
-    detail: 'Authenticated Streamable HTTP tools at /mcp',
-    icon: Braces,
-    state: 'Planned',
-  },
-  {
-    title: 'Genie Agent',
-    detail: 'Streaming conversation, grounded in commerce tools',
-    icon: MessageSquareText,
-    state: 'Planned',
-  },
-]
+type ChatMessage = { role: 'user' | 'assistant'; content: string }
+type CartRow = { id: string; dish_id: string; quantity: number; dish: { name: string; price_inr: number; allergens: string[]; restaurant: { name: string } } }
 
-const buildSteps = [
-  { label: 'Project shell & shared contracts', complete: true },
-  { label: 'Commerce schema, auth & RLS', complete: false },
-  { label: 'Safety-checked commerce services', complete: false },
-  { label: 'Remote MCP transport & tools', complete: false },
-  { label: 'Streaming agent & intent evaluation', complete: false },
-  { label: 'Production hardening & deployment', complete: false },
-]
+async function getAccount() {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return null
+  const { data: profile } = await supabase.from('profiles').select('display_name, city, dietary_preference, allergens, budget_inr').eq('id', user.id).maybeSingle()
+  return { user, profile }
+}
+
+async function getCart() {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return [] as CartRow[]
+  const { data, error } = await supabase.from('cart_items').select('id, dish_id, quantity, dish:dishes!inner(name, price_inr, allergens, restaurant:restaurants!inner(name))').eq('user_id', user.id).order('created_at')
+  if (error) throw error
+  return (data ?? []) as unknown as CartRow[]
+}
 
 export function GenieWorkspace() {
-  return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="hidden w-[252px] shrink-0 flex-col border-r border-border bg-sidebar px-5 py-6 md:flex">
-          <a href="#home" className="mb-10 flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Sparkles aria-hidden="true" className="size-5" />
-            </span>
-            <span className="flex flex-col">
-              <span className="font-semibold tracking-tight">Twiggy Genie</span>
-              <span className="text-xs text-muted-foreground">Food, without the fuss</span>
-            </span>
-          </a>
+  const { data: account, isLoading: accountLoading } = useSWR('twiggy-account', getAccount)
+  const { data: cart, mutate: mutateCart } = useSWR('twiggy-cart', getCart)
+  const { data: conversations, mutate: mutateConversations } = useSWR('twiggy-conversations', async () => {
+    const response = await fetch('/api/genie/conversations', { cache: 'no-store' })
+    if (!response.ok) return [] as { id: string; title: string; updated_at: string }[]
+    return await response.json() as { id: string; title: string; updated_at: string }[]
+  })
+  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
 
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspace</p>
-          <nav aria-label="Main navigation" className="flex flex-col gap-1">
-            <a href="#overview" aria-current="page" className="flex items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground">
-              <Layers3 aria-hidden="true" className="size-4" /> Overview
-            </a>
-            <a href="#architecture" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-              <Utensils aria-hidden="true" className="size-4" /> Commerce
-            </a>
-            <a href="#architecture" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-              <Radio aria-hidden="true" className="size-4" /> MCP server
-            </a>
-            <a href="#architecture" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-              <AudioLines aria-hidden="true" className="size-4" /> Agent
-            </a>
-            <a href="#evaluation" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-              <BookOpenCheck aria-hidden="true" className="size-4" /> Evaluations
-            </a>
-          </nav>
+  async function openConversation(id: string) {
+    setNotice('')
+    const response = await fetch(`/api/genie/conversations/${id}`, { cache: 'no-store' })
+    if (!response.ok) { setNotice('We could not open that conversation.'); return }
+    const payload = await response.json() as { messages: ChatMessage[] }
+    setConversationId(id)
+    setMessages(payload.messages)
+  }
 
-          <div className="mt-auto rounded-xl border border-border bg-card p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-              <ShieldCheck aria-hidden="true" className="size-4 text-primary" /> Safety first
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">Planned: enforce order safeguards in commerce services, never delegate them to the model.</p>
-          </div>
-        </aside>
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = draft.trim()
+    if (!content || busy || content.length > 2000) return
+    if (!account?.user) { setNotice('Sign in to start a private conversation.'); return }
+    if (!account.profile) { setNotice('Set your food preferences first so the Genie can keep your dietary needs in view.'); return }
+    const nextMessages = [...messages, { role: 'user' as const, content }]
+    setMessages([...nextMessages, { role: 'assistant', content: '' }])
+    setDraft('')
+    setBusy(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/genie/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId, messages: nextMessages }),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string; needsProfile?: boolean }
+        setMessages(messages)
+        setNotice(payload.error || (response.status === 401 ? 'Your session ended. Sign in to continue.' : 'The Genie could not reply. Please try again.'))
+        if (response.status === 401) window.location.assign('/login?next=/genie')
+        if (payload.needsProfile) window.location.assign('/onboarding')
+        return
+      }
+      const newConversationId = response.headers.get('x-conversation-id')
+      if (newConversationId) setConversationId(newConversationId)
+      const reader = response.body?.getReader()
+      if (!reader) throw new Error('The reply stream is unavailable.')
+      const decoder = new TextDecoder()
+      let answer = ''
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        answer += decoder.decode(value, { stream: true })
+        setMessages([...nextMessages, { role: 'assistant', content: answer }])
+      }
+      answer += decoder.decode()
+      setMessages([...nextMessages, { role: 'assistant', content: answer }])
+      await mutateConversations()
+    } catch {
+      setMessages(messages)
+      setNotice('The connection was interrupted. Your message may have been saved; check conversation history before retrying.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
-        <section id="home" className="min-w-0 flex-1 px-5 py-6 sm:px-8 lg:px-10 lg:py-8">
-          <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">Workspace</span>
-              <span aria-hidden="true">/</span>
-              <span>Overview</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium">
-                <span className="size-2 rounded-full bg-primary" aria-hidden="true" /> Foundation phase
-              </span>
-              <div className="flex size-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground" aria-label="Twiggy Genie project">TG</div>
-            </div>
-          </header>
+  async function changeQuantity(dishId: string, action: 'add' | 'remove') {
+    const response = await fetch('/api/cart/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dishId, action }) })
+    const payload = await response.json().catch(() => ({})) as { error?: string }
+    if (!response.ok) setNotice(payload.error ?? 'Could not update the cart.')
+    await mutateCart()
+  }
 
-          <nav aria-label="Main navigation" className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 md:hidden">
-            <a href="#overview" aria-current="page" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"><Layers3 aria-hidden="true" className="size-4" /> Overview</a>
-            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><Utensils aria-hidden="true" className="size-4" /> Commerce</a>
-            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><Radio aria-hidden="true" className="size-4" /> MCP</a>
-            <a href="#architecture" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><AudioLines aria-hidden="true" className="size-4" /> Agent</a>
-            <a href="#evaluation" className="inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent"><BookOpenCheck aria-hidden="true" className="size-4" /> Evaluations</a>
-          </nav>
+  const cartTotal = cart?.reduce((sum, item) => sum + item.quantity * item.dish.price_inr, 0) ?? 0
 
-          <div id="overview" className="mb-9 flex flex-col justify-between gap-6 xl:flex-row xl:items-end">
-            <div className="max-w-3xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground">
-                <Sparkles aria-hidden="true" className="size-3.5" /> Your food, on your terms
-              </div>
-              <h1 className="text-balance text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Crave it. Say it. <span className="text-primary">Genie it.</span></h1>
-              <p className="mt-4 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">A thoughtful food-ordering agent, backed by real commerce tools and safety checks at every step.</p>
-            </div>
-              <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-              <GitBranch aria-hidden="true" className="size-4 text-primary" />
-              <span>Build status</span>
-              <span className="ml-2 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">Foundation</span>
-            </div>
-          </div>
+  if (accountLoading) return <p role="status" className="p-8 text-sm text-muted-foreground">Opening your food workspace…</p>
+  if (!account?.user) return <div className="mx-auto max-w-2xl px-5 py-12"><EmptyState title="A thoughtful meal starts with you" detail="Sign in to keep your food profile private and start a conversation with Twiggy Genie." action={<Link href="/login?next=/genie" className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Sign in</Link>} /></div>
+  if (!account.profile) return <div className="mx-auto max-w-2xl px-5 py-12"><EmptyState title="First, a few things about your table" detail="Save your city and food preferences so Twiggy can filter menus safely before making suggestions." action={<Link href="/onboarding" className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Set food preferences</Link>} /></div>
 
-          <div className="mb-8 grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
-            <section className="overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-8">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-medium text-primary-foreground/75">The build, at a glance</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight">A safer way to order.</h2>
-                </div>
-                <span className="rounded-full border border-primary-foreground/20 px-3 py-1 text-xs">Phase 1 of 6</span>
-              </div>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-primary-foreground/75">The foundation is in place. Backend contracts, the MCP transport, and the live agent will be added in clearly marked phases.</p>
-              <div className="mt-7 flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-4xl font-semibold tracking-tight">01 <span className="text-lg font-normal text-primary-foreground/60">/ 06</span></div>
-                  <p className="mt-1 text-xs text-primary-foreground/70">Implementation phases</p>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg bg-primary-foreground/10 px-3 py-2 text-xs">
-                  <LockKeyhole aria-hidden="true" className="size-4" /> Guardrails planned for backend
-                </div>
-              </div>
-              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-primary-foreground/20" role="progressbar" aria-label="Implementation phases completed" aria-valuemin={0} aria-valuemax={6} aria-valuenow={1}>
-                <div className="h-full w-1/6 rounded-full bg-primary-foreground" />
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-border bg-card p-6 sm:p-7">
-              <div className="flex items-center justify-between">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Activity aria-hidden="true" className="size-5" /></div>
-                <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">Awaiting implementation</span>
-              </div>
-              <h2 className="mt-5 text-lg font-semibold">Evaluation readiness</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">40 official sample intents are attached. No evaluation has run yet, so no score is reported.</p>
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-4 text-sm">
-                <span className="text-muted-foreground">Verified intent runs</span>
-                <span className="font-semibold tabular-nums">— <span className="text-xs font-normal text-muted-foreground">/ 40</span></span>
-              </div>
-            </section>
-          </div>
-
-          <section id="architecture" className="mb-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">Three connected systems</h2>
-                <p className="mt-1 text-sm text-muted-foreground">One commerce core. Two safe ways to use it.</p>
-              </div>
-              <a href="#plan" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">View implementation plan <ArrowUpRight aria-hidden="true" className="size-4" /></a>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              {systems.map(({ title, detail, icon: Icon, state }) => (
-                <article key={title} className="rounded-xl border border-border bg-card p-5">
-                  <div className="mb-5 flex items-center justify-between">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Icon aria-hidden="true" className="size-5" /></span>
-                    <span className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground">{state}</span>
-                  </div>
-                  <h3 className="font-semibold">{title}</h3>
-                  <p className="mt-1.5 min-h-10 text-sm leading-relaxed text-muted-foreground">{detail}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <div className="grid gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)]">
-            <section id="plan">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold tracking-tight">Implementation path</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Milestones are shown as pending until verified.</p>
-                </div>
-                <a href="/IMPLEMENTATION_PLAN.md" className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-accent">Open full plan</a>
-              </div>
-              <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-card px-4">
-                {buildSteps.map((step, index) => (
-                  <li key={step.label} className="flex items-center gap-3 py-3.5">
-                    <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.complete ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`} aria-label={step.complete ? 'Complete' : 'Pending'}>{step.complete ? <Check aria-hidden="true" className="size-4" /> : index + 1}</span>
-                    <span className="flex-1 text-sm">{step.label}</span>
-                    <span className="text-xs text-muted-foreground">{step.complete ? 'Complete' : 'Pending'}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <section id="evaluation">
-              <div className="mb-4">
-                <h2 className="text-lg font-semibold tracking-tight">Trust & verification</h2>
-                <p className="mt-1 text-sm text-muted-foreground">What must be proven before this is ready.</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                <article className="flex gap-3 rounded-xl border border-border bg-card p-4">
-                  <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div><h3 className="text-sm font-medium">Backend-owned order safety</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Diet, allergens, budget, open status and confirmation will be enforced outside the model.</p></div>
-                </article>
-                <article className="flex gap-3 rounded-xl border border-border bg-card p-4">
-                  <FileCheck2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div><h3 className="text-sm font-medium">Reproducible intent evaluation</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">The supplied 40-intent set is the source for measured results. Evaluation is pending.</p></div>
-                </article>
-                <article className="flex gap-3 rounded-xl border border-border bg-card p-4">
-                  <Clock3 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <div><h3 className="text-sm font-medium">No synthetic readiness claims</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">No order, delivery, tool, or quality metrics are displayed before real execution.</p></div>
-                </article>
-              </div>
-            </section>
-          </div>
-
-          <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-xs text-muted-foreground">
-            <span>Twiggy Genie · AI-native food commerce</span>
-            <span className="inline-flex items-center gap-1.5"><CircleDot aria-hidden="true" className="size-3 text-primary" /> Foundation only — commerce, MCP & agent are pending</span>
-          </footer>
-        </section>
+  return <div className="grid min-h-[calc(100vh-76px)] xl:grid-cols-[minmax(0,1fr)_330px]">
+    <section className="flex min-h-[calc(100vh-76px)] min-w-0 flex-col border-r border-border">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-5 sm:px-8"><div><div className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Sparkles aria-hidden="true" className="size-4" /></span><div><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-primary">Your food companion</p><h1 className="font-serif text-xl font-semibold">What sounds good, {account.profile.display_name?.split(' ')[0] || 'today'}?</h1></div></div><p className="mt-3 text-xs text-muted-foreground">{account.profile.city || 'City not set'} · {account.profile.dietary_preference || 'Food preference not set'}{account.profile.allergens?.length ? ` · Avoiding ${account.profile.allergens.join(', ')}` : ''}</p></div><div className="flex flex-wrap items-center gap-3"><details className="relative"><summary className="cursor-pointer list-none rounded-full border border-border px-3 py-2 text-xs font-medium hover:bg-secondary">Recent chats ({conversations?.length ?? 0})</summary><div className="absolute right-0 top-full z-40 mt-2 flex max-h-80 w-72 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-soft)]"><div className="border-b border-border p-2"><button type="button" onClick={() => { setConversationId(null); setMessages([]); setNotice('') }} className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-secondary">Start a new conversation</button></div><div className="flex flex-col overflow-y-auto p-2">{conversations?.length ? conversations.map((conversation) => <button key={conversation.id} type="button" onClick={(event) => { void openConversation(conversation.id); event.currentTarget.closest('details')?.removeAttribute('open') }} disabled={busy} className="flex flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary disabled:opacity-50"><span className="truncate text-xs font-medium">{conversation.title || 'Untitled conversation'}</span><time dateTime={conversation.updated_at} className="text-[10px] text-muted-foreground">{conversation.updated_at.slice(0, 10)}</time></button>) : <p className="px-3 py-4 text-xs leading-relaxed text-muted-foreground">Your saved conversations will appear here.</p>}</div></div></details><Link href="/onboarding" className="text-xs font-semibold text-primary hover:underline">Edit preferences</Link></div></div>
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-6 sm:px-8" aria-live="polite">
+        {messages.length === 0 ? <div className="mx-auto flex max-w-2xl flex-1 flex-col justify-center py-8"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">A good place to start</p><h2 className="mt-2 text-balance font-serif text-3xl font-semibold tracking-[-0.04em]">Tell me what you’re in the mood for.</h2><p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">I’ll check the connected menu, keep your saved preferences in mind and show you what I can verify. I won’t guess at restaurant availability.</p><div className="mt-6 grid gap-2 sm:grid-cols-2">{['Something warm and comforting', 'What fits my budget today?', 'Show only what matches my food profile', 'Help me compare the available dishes'].map((prompt) => <button key={prompt} type="button" onClick={() => setDraft(prompt)} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-left text-xs font-medium transition-colors hover:bg-secondary">{prompt}<ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" /></button>)}</div></div> : <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">{messages.map((message, index) => <article key={`${index}-${message.role}`} className={`max-w-[92%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${message.role === 'user' ? 'ml-auto rounded-br-sm bg-foreground text-background' : 'rounded-bl-sm border border-border bg-card'}`}><p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.12em] opacity-65">{message.role === 'user' ? 'You' : 'Twiggy Genie'}</p>{message.content || (busy && index === messages.length - 1 ? <span className="inline-flex items-center gap-2 text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" />Thinking with your preferences…</span> : null)}</article>)}</div>}
+        {notice && <p role="status" className="mx-auto w-full max-w-2xl rounded-xl border border-border bg-secondary/70 px-4 py-3 text-sm">{notice}</p>}
       </div>
-    </main>
-  )
+      <div className="border-t border-border bg-background px-4 py-4 sm:px-8"><SafetyShield compact /><form onSubmit={sendMessage} className="mx-auto mt-3 flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-card p-2 focus-within:border-primary"><label htmlFor="genie-message" className="sr-only">Message Twiggy Genie</label><textarea id="genie-message" rows={2} maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} className="max-h-36 min-h-11 flex-1 resize-y bg-transparent px-3 py-2 text-sm leading-relaxed outline-none" placeholder="Tell me what you’re craving…" /><button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{busy ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Send aria-hidden="true" className="size-4" />}</button></form><p className="mx-auto mt-2 max-w-3xl text-[10px] leading-relaxed text-muted-foreground">Twiggy uses restaurant menu data when available. Allergen tags cannot confirm kitchen cross-contact. No order or payment is placed from chat.</p></div>
+    </section>
+
+    <aside className="hidden min-h-full flex-col bg-secondary/35 xl:flex"><div className="border-b border-border px-5 py-5"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><ShoppingBasket aria-hidden="true" className="size-4" /><h2 className="font-semibold">Your basket</h2></div><span className="rounded-full bg-secondary px-2.5 py-1 text-xs">{cart?.reduce((count, item) => count + item.quantity, 0) ?? 0}</span></div><p className="mt-1 text-xs text-muted-foreground">Only available dishes can be added.</p></div>
+      <div className="flex-1 overflow-y-auto px-4 py-4">{!cart?.length ? <div className="py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-secondary"><ShoppingBasket aria-hidden="true" className="size-5 text-muted-foreground" /></span><p className="mt-3 text-sm font-medium">Nothing in your basket yet</p><p className="mx-auto mt-1 max-w-[210px] text-xs leading-relaxed text-muted-foreground">Explore available menus and add a dish when one matches your preferences.</p><Link href="/discover" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">Explore menus <ArrowUpRight aria-hidden="true" className="size-3.5" /></Link></div> : <div className="flex flex-col gap-3">{cart.map((item) => <article key={item.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{item.dish.name}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{item.dish.restaurant.name}</p></div><p className="shrink-0 text-sm font-semibold">{formatRupees(item.quantity * item.dish.price_inr)}</p></div><div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => changeQuantity(item.dish_id, 'remove')} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-secondary">Remove one</button><span className="text-xs">Qty {item.quantity}</span><button type="button" onClick={() => changeQuantity(item.dish_id, 'add')} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-secondary"><Plus aria-hidden="true" className="size-3" /> Add one</button></div>{item.dish.allergens?.length > 0 && <p className="mt-2 text-[10px] text-primary">Contains {item.dish.allergens.join(', ')}</p>}</article>)}</div>}</div>
+      <div className="border-t border-border p-4"><div className="flex justify-between text-sm"><span className="text-muted-foreground">Estimated subtotal</span><span className="font-semibold">{formatRupees(cartTotal)}</span></div><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Final fees and availability must be confirmed by a connected ordering provider.</p><button type="button" disabled className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-background opacity-45" aria-describedby="checkout-disabled"><ShieldCheck aria-hidden="true" className="size-4" /> Checkout unavailable</button><p id="checkout-disabled" className="mt-2 text-center text-[10px] text-muted-foreground">No checkout or payment provider is connected yet.</p></div>
+    </aside>
+  </div>
 }

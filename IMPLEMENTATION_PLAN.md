@@ -3,7 +3,7 @@
 **Product:** Twiggy Genie  
 **Tagline:** Crave it. Say it. Genie it.  
 **Assessment:** India AI Open, Round 2 — AI Engineer (Build)  
-**Plan status:** Initial foundation only. Pending items are not implemented and must not be presented as complete.
+**Plan status:** Product UI and Supabase-backed account/data surfaces are implemented. Assessment-critical seed data, authenticated MCP, order placement/fulfillment, and official evaluation execution remain pending and must not be presented as complete.
 
 ## Status key
 
@@ -22,11 +22,11 @@
 | Server environment validation | Complete | Zod parsing and required-key helper in `lib/env.ts`; credentials are not rendered to the browser. |
 | Shared application errors | Complete | Typed error/status mapping and safe public error response helper in `lib/errors.ts`. |
 | Supabase connection | Complete | Integration reports connected; URL, publishable/anon, secret/service-role, project-ref, JWT-secret and auth-redirect variable names are injected. Vercel AI Gateway is also connected. |
-| Supabase schema lookup | Blocked | The integration status call returned a schema lookup error. No application code depends on assumed tables or columns. Retry live schema discovery before database implementation. |
-| Type check | Complete | `pnpm exec tsc --noEmit` passed. |
-| Production build | Complete | `pnpm build` passed. |
-| Development preview | Complete | Reused healthy `preview` service on port 3000; browser snapshot and 966×609 desktop plus 375×812 mobile light-mode screenshots verified; full-plan link opens the current plan. |
-| Official intent evaluation | Pending | 40 source intents attached; no intent has been executed in this foundation phase. No metrics are claimed. |
+| Supabase schema | Complete | Supabase schema and RLS policies were applied for the Twiggy profile, catalog, cart, conversation, group, order, and evaluation surfaces. Cart writes enforce owner, availability, dietary, and allergen checks. |
+| Type check | Complete | `pnpm exec tsc --noEmit` passed after the application updates. |
+| Production build | Complete | `pnpm run build` passed after the application updates. |
+| Development preview | Complete | Reused healthy `preview` service on port 3000; landing, sign-in, sign-up, password visibility, and the unauthenticated Genie redirect were browser-checked at 966×550 in light mode. Earlier desktop/mobile shell checks remain recorded. |
+| Official intent evaluation | Pending | 40 source intents are attached; no intent has been executed and no evaluation metrics are claimed. |
 
 ## Architecture and module boundaries
 
@@ -70,12 +70,12 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 
 | Requirement / acceptance criterion | Status | Verification |
 | --- | --- | --- |
-| Supabase Auth is real; no fabricated identity or mock authentication | Pending | Must test a real auth path; no auth flow exists yet. |
+| Supabase Auth is real; no fabricated identity or mock authentication | In progress | Sign-in, registration, callback, session refresh, and protected-route UI use Supabase Auth; end-to-end credential verification remains pending. |
 | `POST /api/eval/token` accepts `diet`, `allergens`, `city`, optional `budget` | Pending | Route and Zod input validation not implemented. |
 | Endpoint creates a fresh Supabase user and returns exactly `{"token":"..."}` | Pending | Not implemented; must use a secure server-side Supabase Auth flow. |
 | Supported diets: `veg`, `jain`, `eggetarian`, `nonveg` | Complete | Shared schema; endpoint/backend enforcement pending. |
 | Per-user bearer token authenticates the MCP caller; secrets never enter browser code | Pending | Secure token issuance, hashing/storage strategy, expiry and verification not implemented. |
-| Supabase RLS protects user-owned rows and authorization boundaries | Pending | Schema lookup is blocked; inspect live schema/policies before relying on existing objects. |
+| Supabase RLS protects user-owned rows and authorization boundaries | In progress | RLS is enabled and owner-scoped policies exist; cart writes also check catalog availability and saved dietary/allergen constraints. Full cross-table authorization tests remain pending. |
 
 ### C. Twiggy Commerce API and backend safety
 
@@ -180,3 +180,10 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | Foundation build | Pending | Not run yet. |
 | Browser preview | Pending | Not re-verified after shell implementation. |
 | Official intent E2E evaluation | Pending | Not run; no result/score claimed. |
+
+
+## Current product UI implementation
+
+**Implemented in this phase:** `/`, `/login`, `/signup`, `/onboarding`, `/genie`, `/discover`, `/restaurants/[id]`, `/orders`, `/orders/[id]`, `/profile`, `/connect`, `/evaluations`, and `/group/[id]` have UI surfaces. Supabase-backed profile, catalog, cart, conversation, group, order, and evaluation data is used where available; empty states are preferred to fabricated records. The Genie streams responses using the saved profile and compatible available menu records. Cart mutations are account-scoped and validated by both the server route and database policies. Recent private conversations can be reopened from the Genie workspace.
+
+**Still pending before production ordering:** load only the supplied 120 restaurants and 3,000 dishes; implement the assessment's fresh evaluation-user token endpoint and authenticated remote MCP server at `/mcp`; connect real restaurant menu/availability and fulfillment providers; add server-authorized order preview and single-use confirmation, the INR 2,000 additional confirmation, safe order placement/cancellation, delivery ETA and live lifecycle updates; connect payments only after verification/idempotency rules are in place; and implement the official intent runner, 25+ real intent evaluations, metrics, and security tests. Checkout remains disabled; no restaurant inventory, evaluation score, or fulfillment status is invented. Voice input and Agent Lens traces also remain pending until a real speech service and tool provider are connected.
