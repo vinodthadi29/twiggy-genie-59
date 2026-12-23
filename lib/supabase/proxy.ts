@@ -43,7 +43,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const protectedRoots = ['/genie', '/discover', '/restaurants', '/orders', '/group', '/connect', '/evaluations', '/profile', '/settings', '/onboarding']
+  const protectedRoots = ['/genie', '/discover', '/restaurants', '/orders', '/group', '/evaluations', '/profile', '/settings', '/onboarding']
   const path = request.nextUrl.pathname
   const isProtected = protectedRoots.some((root) => path === root || path.startsWith(`${root}/`))
 

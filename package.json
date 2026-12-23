@@ -9,7 +9,8 @@
     "test:integration": "node --test tests/*.test.mjs",
     "start": "next start",
     "db:seed": "node scripts/seed-dataset.mjs",
-    "db:validate": "node scripts/validate-seed.mjs"
+    "db:validate": "node scripts/validate-seed.mjs",
+    "db:apply": "node scripts/apply-sql.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.212",
@@ -36,6 +37,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "pg": "^8.23.1",
     "postcss": "^8.5",
     "tailwindcss": "^4.3.3",
     "typescript": "5.7.3"

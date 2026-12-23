@@ -60,6 +60,7 @@ const dishRows = dishes.map((dish) => ({
   jain_friendly: dish.jain_friendly,
   spice_level: dish.spice_level,
   allergens: dish.allergens.map((allergen) => allergen.toLowerCase()),
+  allergens_complete: true,
   price_inr: dish.price,
   prep_minutes: dish.prep_minutes,
   rating: dish.rating,

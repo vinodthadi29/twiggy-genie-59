@@ -50,16 +50,39 @@ test('order endpoints require authentication and reject malformed confirmation t
   const malformed = await fetch(`${baseUrl}/api/orders/place`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token: 'not-a-capability', approveLargeOrder: true }),
+    body: JSON.stringify({ confirmation_id: 'not-a-capability' }),
   })
   assert.equal(malformed.status, 400)
 
   const unauthenticated = await fetch(`${baseUrl}/api/orders/place`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token: 'a'.repeat(64), approveLargeOrder: false }),
+    body: JSON.stringify({ confirmation_id: 'a'.repeat(64) }),
   })
   assert.equal(unauthenticated.status, 401)
+
+  const malformedApproval = await fetch(`${baseUrl}/api/orders/approve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ confirmation_id: 'not-a-capability' }),
+  })
+  assert.equal(malformedApproval.status, 400)
+
+  const unauthenticatedApproval = await fetch(`${baseUrl}/api/orders/approve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ confirmation_id: 'a'.repeat(64) }),
+  })
+  assert.equal(unauthenticatedApproval.status, 401)
+
+  const unauthenticatedTrack = await fetch(`${baseUrl}/api/orders/00000000-0000-4000-8000-000000000000`)
+  assert.equal(unauthenticatedTrack.status, 401)
+
+  const unauthenticatedCancel = await fetch(`${baseUrl}/api/orders/00000000-0000-4000-8000-000000000000/cancel`, { method: 'POST' })
+  assert.equal(unauthenticatedCancel.status, 401)
+
+  const unauthenticatedList = await fetch(`${baseUrl}/api/orders`)
+  assert.equal(unauthenticatedList.status, 401)
 })
 
 test('evaluation token endpoint enforces the actual request-body limit', async () => {

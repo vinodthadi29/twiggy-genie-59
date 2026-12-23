@@ -3,9 +3,10 @@
 import Link from 'next/link'
 import { FormEvent, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowUpRight, LoaderCircle, Plus, Send, ShieldCheck, ShoppingBasket, Sparkles } from 'lucide-react'
+import { ArrowUpRight, LoaderCircle, Plus, Send, ShoppingBasket, Sparkles } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { EmptyState, SafetyShield } from '@/components/food-ui'
+import { OrderPreviewModal } from '@/components/order-preview-modal'
 import { formatRupees } from '@/lib/db-types'
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string }
@@ -15,7 +16,7 @@ async function getAccount() {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
-  const { data: profile } = await supabase.from('profiles').select('display_name, city, dietary_preference, allergens, budget_inr').eq('id', user.id).maybeSingle()
+  const { data: profile } = await supabase.from('profiles').select('display_name, address, city, dietary_preference, allergens, budget_inr').eq('id', user.id).maybeSingle()
   return { user, profile }
 }
 
@@ -41,6 +42,7 @@ export function GenieWorkspace() {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [orderOpen, setOrderOpen] = useState(false)
 
   async function openConversation(id: string) {
     setNotice('')
@@ -122,9 +124,10 @@ export function GenieWorkspace() {
       <div className="border-t border-border bg-background px-4 py-4 sm:px-8"><SafetyShield compact profileReady={Boolean(account.profile.dietary_preference && Array.isArray(account.profile.allergens))} blockedItems={cart?.filter((item) => !item.dish.allergens_complete).length ?? 0} /><form onSubmit={sendMessage} className="mx-auto mt-3 flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-card p-2 focus-within:border-primary"><label htmlFor="genie-message" className="sr-only">Message Twiggy Genie</label><textarea id="genie-message" rows={2} maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} className="max-h-36 min-h-11 flex-1 resize-y bg-transparent px-3 py-2 text-sm leading-relaxed outline-none" placeholder="Tell me what you’re craving…" /><button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{busy ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Send aria-hidden="true" className="size-4" />}</button></form><p className="mx-auto mt-2 max-w-3xl text-[10px] leading-relaxed text-muted-foreground">Twiggy uses restaurant menu data when available. Allergen tags cannot confirm kitchen cross-contact. No order or payment is placed from chat.</p></div>
     </section>
 
-    <aside className="hidden min-h-full flex-col bg-secondary/35 xl:flex"><div className="border-b border-border px-5 py-5"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><ShoppingBasket aria-hidden="true" className="size-4" /><h2 className="font-semibold">Your basket</h2></div><span className="rounded-full bg-secondary px-2.5 py-1 text-xs">{cart?.reduce((count, item) => count + item.quantity, 0) ?? 0}</span></div><p className="mt-1 text-xs text-muted-foreground">Only available dishes can be added.</p></div>
+    <aside className="flex min-h-full flex-col border-t border-border bg-secondary/35 xl:border-t-0"><div className="border-b border-border px-5 py-5"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><ShoppingBasket aria-hidden="true" className="size-4" /><h2 className="font-semibold">Your basket</h2></div><span className="rounded-full bg-secondary px-2.5 py-1 text-xs">{cart?.reduce((count, item) => count + item.quantity, 0) ?? 0}</span></div><p className="mt-1 text-xs text-muted-foreground">Only available dishes can be added.</p></div>
       <div className="flex-1 overflow-y-auto px-4 py-4">{!cart?.length ? <div className="py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-secondary"><ShoppingBasket aria-hidden="true" className="size-5 text-muted-foreground" /></span><p className="mt-3 text-sm font-medium">Nothing in your basket yet</p><p className="mx-auto mt-1 max-w-[210px] text-xs leading-relaxed text-muted-foreground">Explore available menus and add a dish when one matches your preferences.</p><Link href="/discover" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary">Explore menus <ArrowUpRight aria-hidden="true" className="size-3.5" /></Link></div> : <div className="flex flex-col gap-3">{cart.map((item) => <article key={item.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{item.dish.name}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{item.dish.restaurant.name}</p></div><p className="shrink-0 text-sm font-semibold">{formatRupees(item.quantity * item.dish.price_inr)}</p></div><div className="mt-3 flex items-center justify-between"><button type="button" onClick={() => changeQuantity(item.dish_id, 'remove')} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-secondary">Remove one</button><span className="text-xs">Qty {item.quantity}</span><button type="button" onClick={() => changeQuantity(item.dish_id, 'add')} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-secondary"><Plus aria-hidden="true" className="size-3" /> Add one</button></div>{!item.dish.allergens_complete ? <p className="mt-2 text-[10px] text-primary">Allergen data incomplete; this item will fail safety checks.</p> : item.dish.allergens.length > 0 && <p className="mt-2 text-[10px] text-primary">Contains {item.dish.allergens.join(', ')}</p>}</article>)}</div>}</div>
-      <div className="border-t border-border p-4"><div className="flex justify-between text-sm"><span className="text-muted-foreground">Estimated subtotal</span><span className="font-semibold">{formatRupees(cartTotal)}</span></div><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Final fees and availability must be confirmed by a connected ordering provider.</p><button type="button" disabled className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-background opacity-45" aria-describedby="checkout-disabled"><ShieldCheck aria-hidden="true" className="size-4" /> Checkout unavailable</button><p id="checkout-disabled" className="mt-2 text-center text-[10px] text-muted-foreground">No checkout or payment provider is connected yet.</p></div>
+      <div className="border-t border-border p-4"><div className="flex justify-between text-sm"><span className="text-muted-foreground">Estimated subtotal</span><span className="font-semibold">{formatRupees(cartTotal)}</span></div><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Prices, availability, dietary and allergen rules are re-checked on the server before you confirm.</p><button type="button" onClick={() => setOrderOpen(true)} disabled={!cart?.length} className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"><ShoppingBasket aria-hidden="true" className="size-4" /> Review order</button><p className="mt-2 text-center text-[10px] text-muted-foreground">You approve the itemized total before anything is placed.</p></div>
     </aside>
+    <OrderPreviewModal open={orderOpen} profileAddress={account.profile.address ?? null} onClose={() => setOrderOpen(false)} onOrderPlaced={() => { void mutateCart() }} />
   </div>
 }

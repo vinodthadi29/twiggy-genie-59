@@ -1,60 +1,38 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { z } from 'zod'
 import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
-import { safetyMessage, type SafetyCode } from '@/lib/guardrails/food-safety'
+import { previewOrder } from '@/lib/commerce/orders'
+import {
+  commerceErrorResponse,
+  readOptionalLimitedJson,
+  sameOriginOrNoOrigin,
+} from '@/lib/commerce/shared'
 
-const statusByCode: Partial<Record<SafetyCode, number>> = {
-  UNAUTHORIZED: 401,
-  EMPTY_CART: 409,
-  ADDRESS_REQUIRED: 409,
-  BUDGET_EXCEEDED: 409,
-  BUDGET_LIMIT_EXCEEDED: 409,
-  DISH_UNAVAILABLE: 422,
-  RESTAURANT_CLOSED: 422,
-  ALLERGEN_DATA_UNKNOWN: 422,
-  ALLERGEN_VIOLATION: 422,
-  DIET_VIOLATION: 422,
-  MIXED_RESTAURANTS: 422,
-  INVALID_QUANTITY: 422,
-}
+const requestSchema = z.object({
+  delivery_address: z.string().trim().max(240).optional(),
+}).strict()
 
 export async function POST(request: Request) {
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!sameOriginOrNoOrigin(request)) {
     return Response.json({ error: 'This request could not be verified.' }, { status: 403 })
   }
 
+  let input: z.infer<typeof requestSchema>
+  try {
+    input = requestSchema.parse(await readOptionalLimitedJson(request, 2048))
+  } catch (error) {
+    if (error instanceof Error && error.name === 'RequestBodyTooLargeError') {
+      return Response.json({ error: 'Request is too large.' }, { status: 413 })
+    }
+    return Response.json({ ok: false, code: 'INVALID_REQUEST', error: 'Review your basket and try again.' }, { status: 400 })
+  }
+
   const context = await getAuthenticatedUserContext(request)
-  if (!context) return Response.json({ code: 'UNAUTHORIZED', error: safetyMessage('UNAUTHORIZED') }, { status: 401 })
+  if (!context) return Response.json({ ok: false, code: 'UNAUTHORIZED', error: 'Sign in to review your order.' }, { status: 401 })
 
-  const token = randomBytes(32).toString('hex')
-  const tokenHash = createHash('sha256').update(token).digest('hex')
-  const { data, error } = await context.supabase.rpc('tg_prepare_order', { p_token_hash: tokenHash })
-  if (error) return Response.json({ error: 'We could not verify your basket. Please try again.' }, { status: 500 })
-
-  const snapshot = data as {
-    ok?: boolean
-    code?: string
-    total_paise?: number
-    requires_large_order_confirmation?: boolean
-    expires_in_seconds?: number
-    restaurant_id?: string
-    lines?: Array<{ dish_id: string; dish_name: string; quantity: number; unit_price_inr: number; line_total_paise: number }>
+  try {
+    const result = await previewOrder(context, { delivery_address: input.delivery_address })
+    return Response.json(result, { headers: { 'Cache-Control': 'no-store, private' } })
+  } catch (error) {
+    return commerceErrorResponse(error)
   }
-  if (!snapshot?.ok) {
-    const code = snapshot?.code ?? 'INVALID_QUANTITY'
-    const message = safetyMessage(code)
-    const status = statusByCode[code as SafetyCode] ?? 422
-    return Response.json({ code, error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
-  }
-
-  return Response.json({
-    ok: true,
-    token,
-    expiresInSeconds: snapshot.expires_in_seconds ?? 600,
-    restaurantId: snapshot.restaurant_id,
-    totalPaise: snapshot.total_paise,
-    requiresLargeOrderConfirmation: snapshot.requires_large_order_confirmation === true,
-    lines: snapshot.lines ?? [],
-    restaurantConfirmation: 'not_requested',
-  }, { headers: { 'Cache-Control': 'no-store, private' } })
 }

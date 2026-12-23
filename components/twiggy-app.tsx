@@ -10,7 +10,9 @@ import { AuthForm } from '@/components/auth-form'
 import { PasswordRecoveryForm } from '@/components/password-recovery-form'
 import { OnboardingForm } from '@/components/onboarding-form'
 import { GenieWorkspace } from '@/components/genie-workspace'
-import { ConnectionsPage, EvaluationsPage, GroupOrdersPage, OrderDetailsPage, OrdersPage, ProfilePage } from '@/components/account-pages'
+import { EvaluationsPage, GroupOrdersPage, ProfilePage } from '@/components/account-pages'
+import { OrderDetailsPage, OrdersPage } from '@/components/orders-pages'
+import { ConnectCentre } from '@/components/connect-centre'
 import { DiscoveryPage, RestaurantPage } from '@/components/restaurant-pages'
 import { TwiggyLogo } from '@/components/twiggy-logo'
 import { createClient } from '@/lib/supabase/client'
@@ -52,7 +54,7 @@ function ApplicationShell({ route }: { route: string }) {
     if (route === 'orders') return <OrdersPage />
     if (route.startsWith('orders/')) return <OrderDetailsPage orderId={route.slice('orders/'.length)} />
     if (route === 'group' || route.startsWith('group/')) return <GroupOrdersPage groupId={route.startsWith('group/') ? route.slice('group/'.length) : undefined} />
-    if (route === 'connect') return <ConnectionsPage />
+    if (route === 'connect') return <ConnectCentre />
     if (route === 'evaluations') return <EvaluationsPage />
     if (route === 'profile' || route === 'settings') return <ProfilePage />
     return <GenieWorkspace />

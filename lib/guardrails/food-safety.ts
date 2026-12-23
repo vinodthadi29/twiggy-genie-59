@@ -39,6 +39,12 @@ export type SafetyCode =
   | 'CONFIRMATION_EXPIRED'
   | 'ADDITIONAL_APPROVAL_REQUIRED'
   | 'EMPTY_CART'
+  | 'ORDER_NOT_FOUND'
+  | 'NOT_CANCELLABLE'
+  | 'APPROVAL_NOT_REQUIRED'
+  | 'OUTSIDE_PROFILE_CITY'
+  | 'SERVICE_UNAVAILABLE'
+  | 'INVALID_REQUEST'
 
 const allergenAliases: Record<string, string> = {
   milk: 'dairy', dairy: 'dairy', egg: 'egg', eggs: 'egg',
@@ -129,6 +135,12 @@ export function safetyMessage(code: SafetyCode | string): string {
     CONFIRMATION_EXPIRED: 'This order confirmation expired. Review your basket to create a fresh confirmation.',
     ADDITIONAL_APPROVAL_REQUIRED: 'Review and explicitly approve this larger order before it can be placed.',
     EMPTY_CART: 'Add an eligible dish before preparing an order.',
+    ORDER_NOT_FOUND: 'We could not find that order in your account.',
+    NOT_CANCELLABLE: 'This order has already left the kitchen or been delivered, so it can no longer be cancelled.',
+    APPROVAL_NOT_REQUIRED: 'This order does not need a separate high-value approval.',
+    OUTSIDE_PROFILE_CITY: 'Twiggy only shows restaurants that deliver to your saved city.',
+    SERVICE_UNAVAILABLE: 'The ordering service is temporarily unavailable. Please try again.',
+    INVALID_REQUEST: 'Check the request details and try again.',
   }
   return messages[code as SafetyCode] ?? 'This action could not be completed safely. Review your food profile and basket, then try again.'
 }
