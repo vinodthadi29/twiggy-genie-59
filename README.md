@@ -2,6 +2,8 @@
 
 Crave it. Say it. Genie it.
 
+**Submission documents:** `FINAL_SUBMISSION_REPORT.md` (verified requirement scorecard, evaluation results and honest limitations) and `docs/SECURITY_AUDIT.md` (findings fixed and per-property security evidence). The live evaluation dashboard is `/evaluations`.
+
 ## Supabase database setup
 
 Database changes are stored as ordered SQL migrations in `supabase/migrations/`:
@@ -15,8 +17,9 @@ Database changes are stored as ordered SQL migrations in `supabase/migrations/`:
 7. `202612220006_order_lifecycle.sql`
 8. `202612230007_genie_agent_console.sql` (conversation state, streamed message parts, tool-call logs and sealed order-approval records)
 9. `202612240008_taste_memory_favorites.sql` (owner-scoped Taste Memory consent/clear settings and persistent favourites)
+10. `202612240009_feast_together_group_ordering.sql` (Feast Together group orders, invitations, members, confirmations, RPCs and allergen/diet safety helpers)
 
-Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All nine migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
+Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All ten migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
 
 For a local shell using this project's development environment file, a single migration file can be applied with the helper script:
 

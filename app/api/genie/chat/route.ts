@@ -69,6 +69,15 @@ const bodySchema = z
   })
   .strict()
 
+function userFacingStreamError(error: unknown): string {
+  const parts = [error instanceof Error ? error.name : '', error instanceof Error ? error.message : '', error instanceof Error && error.cause instanceof Error ? error.cause.message : '']
+  const text = parts.join(' ').toLowerCase()
+  if (/quota|rate.?limit|429|high demand|too many requests|overloaded|temporarily unavailable/.test(text)) {
+    return 'The AI provider is temporarily rate-limited. Nothing was ordered — please try again in a moment.'
+  }
+  return 'The Genie could not finish this reply. Please try again.'
+}
+
 function sanitizeError(error: unknown): string {
   const name = error instanceof Error ? error.name : 'Error'
   const message = error instanceof Error ? error.message : 'Unknown failure'
@@ -324,7 +333,7 @@ export async function POST(request: Request) {
     originalMessages: uiMessages,
     onError: (error) => {
       recordError(error)
-      return 'The Genie could not finish this reply. Please try again.'
+      return userFacingStreamError(error)
     },
     execute: async ({ writer }) => {
       writer.write({ type: 'start', messageId: assistantMessageId })
@@ -401,7 +410,7 @@ export async function POST(request: Request) {
           },
           onError: (error) => {
             recordError(error)
-            return 'The Genie could not finish this reply. Please try again.'
+            return userFacingStreamError(error)
           },
         }),
       )

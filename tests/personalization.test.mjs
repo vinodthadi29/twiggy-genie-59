@@ -253,4 +253,12 @@ test('Hinglish and Hindi constraints are extracted additively without weakening 
   assert.equal(followUp.dietary, null)
   assert.deepEqual(followUp.extra_allergens, ['peanut'])
   assert.equal(followUp.budget_inr, 250)
+
+  // Re-stating only the filters supersedes the earlier craving.
+  const craving = mergeConstraintsFromText('Something spicy — a curry or biryani would be great', emptyConstraints())
+  assert.equal(craving.dish_query, 'biryani')
+  const restated = mergeConstraintsFromText('Actually make it mild, not spicy at all. Show me the options again with only mild dishes.', craving)
+  assert.equal(restated.spice_max, 1)
+  assert.equal(restated.spice_min, null)
+  assert.equal(restated.dish_query, null)
 })

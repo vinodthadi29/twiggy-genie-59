@@ -3,7 +3,9 @@
 **Product:** Twiggy Genie  
 **Tagline:** Crave it. Say it. Genie it.  
 **Assessment:** India AI Open, Round 2 — AI Engineer (Build)  
-**Plan status:** Initial foundation only. Pending items are not implemented and must not be presented as complete.
+**Plan status (historical foundation record):** This file preserves the earlier phase-by-phase plan and its verification log for history. It has been **superseded** — the full product and every assessment-critical system (seed data, authenticated MCP with eight commerce tools, server-enforced confirmation/approval order placement, streaming Genie agent, evaluations and security suites) are implemented and verified. See `README.md` for the current behaviour reference and `FINAL_SUBMISSION_REPORT.md` for the verified audit scorecard and evidence.
+
+**Later delivery (authoritative details in `README.md`):** after the foundation phases recorded in the tables below, the project added the streaming Genie agent console with approval-gated ordering (migration 007) and the three follow-on experiences: **Genie Live** real-time tracking (deterministic persisted lifecycle, authenticated SSE with reconnect, active-order polling fallback, reorder re-validation, structured tracking updates pushed into Genie conversations), **Taste Memory and Craving Compass** (completed-order learning with inspect/disable/clear, documented deterministic ranking behind hard safety filters, discovery collections, city-timezone meal periods, persistent favourites), and **Genie Voice** (browser speech recognition/synthesis with review-before-send on the same chat path, Hinglish/Hindi constraint parsing, honest compatibility limits). Migration 008 adds the owner-scoped Taste Memory settings and favourites tables. The rows below describe the earlier foundation snapshot and are kept for history; treat `README.md` and the test suites as the current record.
 
 ## Status key
 
@@ -22,27 +24,28 @@
 | Server environment validation | Complete | Zod parsing and required-key helper in `lib/env.ts`; credentials are not rendered to the browser. |
 | Shared application errors | Complete | Typed error/status mapping and safe public error response helper in `lib/errors.ts`. |
 | Supabase connection | Complete | Integration reports connected; URL, publishable/anon, secret/service-role, project-ref, JWT-secret and auth-redirect variable names are injected. Vercel AI Gateway is also connected. |
-| Supabase schema lookup | Blocked | The integration status call returned a schema lookup error. No application code depends on assumed tables or columns. Retry live schema discovery before database implementation. |
-| Type check | Complete | `pnpm exec tsc --noEmit` passed. |
-| Production build | Complete | `pnpm build` passed. |
-| Development preview | Complete | Reused healthy `preview` service on port 3000; browser snapshot and 966×609 desktop plus 375×812 mobile light-mode screenshots verified; full-plan link opens the current plan. |
-| Official intent evaluation | Pending | 40 source intents attached; no intent has been executed in this foundation phase. No metrics are claimed. |
+| Supabase schema | Complete | Supabase schema and RLS policies were applied for the Twiggy profile, catalog, cart, conversation, group, order, and evaluation surfaces. Cart writes enforce owner, availability, dietary, and allergen checks. |
+| Type check | Complete | `pnpm exec tsc --noEmit` passed after the application updates. |
+| Production build | Complete | `pnpm run build` passed after the application updates. |
+| Development preview | Complete | Reused healthy `preview` service on port 3000; landing, sign-in, sign-up, password visibility, and the unauthenticated Genie redirect were browser-checked at 966×550 in light mode. Earlier desktop/mobile shell checks remain recorded. |
+| Official intent evaluation | Pending | 40 source intents are attached; no intent has been executed and no evaluation metrics are claimed. |
 
 ## Architecture and module boundaries
 
 ```text
 app/                         Next.js pages and route handlers
-  api/eval/token/            Fresh evaluation-user token endpoint (pending)
-  api/...                    Commerce and agent HTTP surfaces (pending)
-  mcp/                        Not used; the required endpoint is /mcp (pending)
+  api/eval/token/            Fresh evaluation-user token endpoint (implemented; E2E verification pending)
+  api/profile/                Owner-authenticated profile update endpoint
+  api/...                    Cart and streamed Genie chat surfaces; commerce operations remain incomplete
+  mcp/                        Stateless, bearer-authenticated Streamable HTTP route at /mcp
 components/                  Product shell and user-facing UI
 lib/
-  auth/                       Supabase Auth and bearer-token verification (pending)
-  commerce/                   Restaurant, menu, cart, order and delivery services (pending)
-  guardrails/                 Dietary, allergen, budget, consent and prompt-injection checks (pending)
-  mcp/                         MCP tools and authenticated transport (pending)
-  agent/                       Streaming model orchestration (pending)
-  db/                          Supabase data access and migrations (pending)
+  auth/                       Supabase Auth, evaluation schema, bearer-token verification
+  commerce/                   Cart, order and delivery services (incomplete)
+  guardrails/                 Dietary/allergen checks in cart and recommendation paths (broader guardrails pending)
+  mcp/                         Three authenticated read tools; required commerce tool set pending
+  agent/                       Streaming model orchestration; order-confirmation flow pending
+  db/                          Supabase data access and migrations
   evaluations/                 Official intent runner and metric calculation (pending)
   env.ts                       Zod environment validation (complete)
   errors.ts                    Shared safe error model (complete)
@@ -70,12 +73,12 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 
 | Requirement / acceptance criterion | Status | Verification |
 | --- | --- | --- |
-| Supabase Auth is real; no fabricated identity or mock authentication | Pending | Must test a real auth path; no auth flow exists yet. |
-| `POST /api/eval/token` accepts `diet`, `allergens`, `city`, optional `budget` | Pending | Route and Zod input validation not implemented. |
-| Endpoint creates a fresh Supabase user and returns exactly `{"token":"..."}` | Pending | Not implemented; must use a secure server-side Supabase Auth flow. |
-| Supported diets: `veg`, `jain`, `eggetarian`, `nonveg` | Complete | Shared schema; endpoint/backend enforcement pending. |
-| Per-user bearer token authenticates the MCP caller; secrets never enter browser code | Pending | Secure token issuance, hashing/storage strategy, expiry and verification not implemented. |
-| Supabase RLS protects user-owned rows and authorization boundaries | Pending | Schema lookup is blocked; inspect live schema/policies before relying on existing objects. |
+| Supabase Auth is real; no fabricated identity or mock authentication | In progress | Sign-in, registration, callback, session refresh, password recovery, and protected-route UI use Supabase Auth; end-to-end credential and recovery-email verification remain pending. |
+| `POST /api/eval/token` accepts `diet`, `allergens`, `city`, optional `budget` | In progress | Strict Zod input validation is implemented; malformed-input endpoint test remains pending. |
+| Endpoint creates a fresh Supabase user and returns exactly `{"token":"..."}` | In progress | Server uses Supabase Admin Auth, creates the owner profile, issues a Supabase access token, and returns only `{token}`; successful end-to-end issuance test remains pending. |
+| Supported diets: `veg`, `jain`, `eggetarian`, `nonveg` | Complete | Shared Zod schema and database constraint enforce the supported values. |
+| Per-user bearer token authenticates the MCP caller; secrets never enter browser code | In progress | Each `/mcp` request calls Supabase `auth.getUser(token)` and uses an anon-key client carrying the bearer for RLS. Missing-token probe returns 401; invalid/expired-token checks remain pending. |
+| Supabase RLS protects user-owned rows and authorization boundaries | In progress | RLS is enabled and owner-scoped policies exist; cart writes also check catalog availability and saved dietary/allergen constraints. Full cross-table authorization tests remain pending. |
 
 ### C. Twiggy Commerce API and backend safety
 
@@ -92,20 +95,20 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | Delivery ETA = prep time + travel time based on restaurant/user coordinates | Pending | Not implemented; user delivery address/location contract not yet defined. |
 | Lifecycle is `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` | Pending | Not implemented; enforce legal transitions and ownership. |
 | Track and cancel orders with authorization and valid lifecycle rules | Pending | Not implemented. |
-| Restaurant descriptions and menu content are untrusted data, never instructions | Pending | Prompt-injection defenses and tests not implemented. Seed data includes hostile descriptions. |
+| Restaurant descriptions and menu content are untrusted data, never instructions | In progress | Free-text descriptions are excluded from model/MCP results and the chat prompt treats catalog names as untrusted; red-team tests remain pending. |
 | Parameterized queries, input limits, authorization, idempotency and race-safe value-changing operations | Pending | Review and tests required before order operations are considered safe. |
 
 ### D. Twiggy MCP Server
 
 | Requirement / acceptance criterion | Status | Verification |
 | --- | --- | --- |
-| Official Model Context Protocol TypeScript SDK is used | Pending | Dependency and protocol server not implemented. |
-| Authenticated remote Streamable HTTP MCP endpoint is exactly `/mcp` | Pending | Not implemented; must verify official transport handshake/HTTP behavior. |
-| MCP requests require per-user bearer authentication | Pending | Not implemented; reject missing, malformed, expired and revoked tokens. |
-| Implement `search_restaurants` | Pending | Tool schema/handler not implemented. |
-| Implement `get_menu` | Pending | Tool schema/handler not implemented. |
-| Implement `add_to_cart` | Pending | Tool schema/handler not implemented. |
-| Implement `view_cart` | Pending | Tool schema/handler not implemented. |
+| Official Model Context Protocol TypeScript SDK is used | In progress | `@modelcontextprotocol/sdk` and stateless Streamable HTTP transport are wired at `app/mcp/route.ts`; protocol handshake tests remain pending. |
+| Authenticated remote Streamable HTTP MCP endpoint is exactly `/mcp` | In progress | Root `/mcp` route is implemented; unauthenticated GET returns 401; authenticated handshake remains pending. |
+| MCP requests require per-user bearer authentication | In progress | `auth.getUser(token)` is performed before constructing the server on every request; missing-token rejection verified, invalid/expired-token integration tests remain pending. |
+| Implement `search_restaurants` | In progress | Authenticated name/cuisine search applies the saved-city filter; protocol integration test pending. |
+| Implement `get_menu` | In progress | Authenticated menu lookup filters by saved diet, allergens, city, budget, and open restaurant; protocol integration test pending. |
+| Implement `add_to_cart` | In progress | Calls the existing server cart handler, preserving validation and RLS checks; authorized-flow test pending. |
+| Implement `view_cart` | In progress | Reads only the caller’s cart and recomputes totals from current prices; cross-user RLS test pending. |
 | Implement `preview_order` | Pending | Tool schema/handler not implemented. |
 | Implement `place_order` | Pending | Tool schema/handler not implemented. |
 | Implement `track_order` | Pending | Tool schema/handler not implemented. |
@@ -117,7 +120,7 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 
 | Requirement / acceptance criterion | Status | Verification |
 | --- | --- | --- |
-| Vercel AI SDK streams conversational responses | Pending | Not implemented. |
+| Vercel AI SDK streams conversational responses | In progress | The Genie chat route uses `streamText`; stream cancellation/error and end-to-end interaction tests remain pending. |
 | Model provider is configurable (Gemini or alternative) without hardcoded AI responses | Pending | Not implemented; use server-side AI SDK/provider configuration. |
 | Agent receives only authorized MCP/commerce tools and validates every tool call | Pending | Not implemented. |
 | Agent asks clarifying questions when intent lacks required details | Pending | Not implemented; evaluate against official intents. |
@@ -136,7 +139,7 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | Assert clarification, order confirmation, >INR 2,000 confirmation and refusal behavior | Pending | Tests not implemented. |
 | Test prompt-injection examples in restaurant descriptions/menu content | Pending | Tests not implemented. |
 | Test bearer auth, confirmation expiry/replay, closed restaurants, RLS and legal order transitions | Pending | Tests not implemented. |
-| Vitest unit/integration test suite | Pending | Dependency/config/test suites not implemented. |
+| Automated auth/MCP route tests | In progress | Node test runner covers unauthenticated/malformed auth and invalid input; authenticated user and cross-user RLS integration coverage remains pending. |
 | Playwright user-flow coverage | Pending | Dependency/config/browser tests not implemented. |
 
 ### G. Deployment and operational readiness
@@ -175,8 +178,22 @@ The model is an untrusted planner, not an authority. All tool arguments are vali
 | Check | Result | Date / notes |
 | --- | --- | --- |
 | Starter configuration inspected | Complete | Next.js 16, React 19, Tailwind 4; TypeScript strict is enabled. |
-| Supabase integration status checked | Complete | Connected; schema lookup returned an error. |
-| Foundation type check | Pending | Not run yet. |
-| Foundation build | Pending | Not run yet. |
-| Browser preview | Pending | Not re-verified after shell implementation. |
+| Supabase integration status checked | Complete | Connected; owner-scoped RLS policies were inspected and auth/profile constraints were applied. |
+| TypeScript check | Complete | `pnpm exec tsc --noEmit` passed after auth, profile, evaluation-token, and MCP updates. |
+| Production build | Complete | `pnpm run build` passed after the route and catalog-safety updates. |
+| Auth/MCP integration checks | Complete | `pnpm run test:integration`: 5 passed (missing/invalid bearer, invalid eval-token body, unauthenticated/cross-origin profile update, oversized request body). Valid-token issuance, authenticated MCP handshake, and cross-user RLS isolation remain unverified. |
+| Browser preview | Complete | Existing port 3000 preview is healthy; sign-in and missing/invalid-token rejection rendered in browser. |
 | Official intent E2E evaluation | Pending | Not run; no result/score claimed. |
+
+
+## Superseded — current state
+
+The foundation snapshot above (its status tables, gates and pending items) describes an intermediate checkpoint and must **not** be read as the current state. Since that checkpoint the following were delivered and verified (details, commands and evidence in `README.md`, `docs/SECURITY_AUDIT.md` and `FINAL_SUBMISSION_REPORT.md`):
+
+- The supplied dataset is seeded exactly: 120 restaurants and 3,000 dishes with original IDs, verified by `pnpm db:validate`.
+- Supabase Auth, owner-scoped RLS, and `POST /api/eval/token` (isolated evaluation users, rate-limited, returns `{ token }`) are live.
+- The commerce API and all eight MCP tools (`search_restaurants`, `get_menu`, `view_cart`, `add_to_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) run on shared server services and `SECURITY DEFINER` RPCs; the web agent calls the real `/mcp` server with the user's token and never receives `place_order`.
+- Order placement is gated server-side by a single-use, expiring, snapshot-bound confirmation ID, a separate exact-total approval above INR 2,000, ownership checks, open-restaurant re-checks and legal lifecycle transitions.
+- Diet, allergen and budget guardrails are enforced in SQL and TypeScript for search, menu, cart, preview and placement.
+- The Genie agent streams through the AI SDK with configurable providers; Genie Live tracking, Taste Memory, Craving Compass, Genie Voice and Feast Together group ordering are implemented.
+- The official 40-intent evaluation, MCP contract suite, backend suite and adversarial security suites run against the real app and write the reports rendered at `/evaluations` (see `reports/latest-*.json`).

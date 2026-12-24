@@ -45,7 +45,14 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message.toLowerCase() : ''
-      setError(message.includes('email not confirmed') ? 'Check your inbox and confirm your email before signing in.' : 'We could not complete that request. Check your details and try again.')
+      const status = (cause as { status?: unknown } | null)?.status
+      if (message.includes('email not confirmed')) {
+        setError('Check your inbox and confirm your email before signing in.')
+      } else if (status === 429 || message.includes('rate limit') || message.includes('too many')) {
+        setError('Too many emails were requested from this server recently. Please wait a few minutes and try again.')
+      } else {
+        setError('We could not complete that request. Check your details and try again.')
+      }
     } finally {
       setPending(false)
     }

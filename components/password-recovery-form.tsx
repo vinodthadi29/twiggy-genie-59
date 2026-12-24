@@ -33,8 +33,16 @@ export function PasswordRecoveryForm({ mode }: { mode: 'request' | 'reset' }) {
         if (updateError) throw updateError
         router.replace('/login?passwordUpdated=1')
       }
-    } catch {
-      setError(mode === 'reset' ? 'That reset link is invalid or expired. Request a new one and try again.' : 'We could not process that request. Please try again.')
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message.toLowerCase() : ''
+      const status = (cause as { status?: unknown } | null)?.status
+      if (mode === 'reset') {
+        setError('That reset link is invalid or expired. Request a new one and try again.')
+      } else if (status === 429 || message.includes('rate limit') || message.includes('too many')) {
+        setError('Too many emails were requested from this server recently. Please wait a few minutes and try again.')
+      } else {
+        setError('We could not process that request. Please try again.')
+      }
     } finally {
       setPending(false)
     }

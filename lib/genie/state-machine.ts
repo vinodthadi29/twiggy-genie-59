@@ -220,11 +220,19 @@ export function mergeConstraintsFromText(text: string, current: ConversationCons
     }
   }
 
+  let mentionsDish = false
   for (const token of DISH_QUERY_TOKENS) {
     if (new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower)) {
       next.dish_query = token
+      mentionsDish = true
       break
     }
+  }
+
+  // A follow-up that only re-states filters ("show the options again, only mild dishes") replaces
+  // the earlier craving; keeping it could narrow the new list to nothing when no mild dish matches.
+  if (!mentionsDish && /\b(show (me )?(the )?(options?|dishes?|menu) again|options? again|start over|reset|surprise me|anything|whatever|koi bhi|kuch bhi|jo bhi|phir se dikhao|dikhao phir se)\b/.test(lower)) {
+    next.dish_query = null
   }
 
   return next
