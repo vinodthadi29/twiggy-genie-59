@@ -223,16 +223,9 @@ export function OrderDetailsPage({ orderId }: { orderId: string }) {
   // Authenticated SSE with EventSource's built-in reconnect (4s retry). Falls
   // back to SWR polling when EventSource is unavailable or the stream fails.
   useEffect(() => {
-    if (!active) {
-      setLive(status && isTerminalOrderStatus(status) ? 'complete' : 'polling')
-      return
-    }
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
-      setLive('polling')
-      return
-    }
+    if (!active) return
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return
     let closedByUs = false
-    setLive('connecting')
     const source = new EventSource(`/api/orders/${orderId}/stream`)
     eventSourceRef.current = source
     source.onopen = () => setLive('live')
@@ -316,7 +309,6 @@ export function OrderDetailsPage({ orderId }: { orderId: string }) {
   const { order, items } = data
   const isCancelled = order.status === 'CANCELLED'
   const isDelivered = order.status === 'DELIVERED'
-  const currentIndex = ORDER_LIFECYCLE.indexOf(order.status as typeof ORDER_LIFECYCLE[number])
   const deliveryAt = new Date(order.estimated_delivery_at).getTime()
   const minutesLeft = Math.max(0, Math.ceil((deliveryAt - now) / 60_000))
   const number = orderNumber(order.id)
@@ -401,13 +393,19 @@ export function OrderDetailsPage({ orderId }: { orderId: string }) {
     }
   }
 
-  const liveMeta: { label: string; tone: string } = live === 'live'
+  // Once an order is no longer active (or SSE is unavailable) the transport
+  // label is derived from the order state instead of being written to state.
+  const displayLive: LiveState = !active
+    ? (status && isTerminalOrderStatus(status) ? 'complete' : 'polling')
+    : typeof window === 'undefined' || typeof EventSource === 'undefined' ? 'polling' : live
+
+  const liveMeta: { label: string; tone: string } = displayLive === 'live'
     ? { label: 'Live updates connected', tone: 'text-[var(--success)]' }
-    : live === 'connecting'
+    : displayLive === 'connecting'
       ? { label: 'Connecting live updates…', tone: 'text-muted-foreground' }
-      : live === 'reconnecting'
+      : displayLive === 'reconnecting'
         ? { label: 'Reconnecting live updates…', tone: 'text-primary' }
-        : live === 'complete'
+        : displayLive === 'complete'
           ? { label: 'Timeline complete', tone: 'text-muted-foreground' }
           : { label: 'Polling every 12 seconds', tone: 'text-muted-foreground' }
 
@@ -433,7 +431,7 @@ export function OrderDetailsPage({ orderId }: { orderId: string }) {
           </span>
           {!isCancelled && !isDelivered && (
             <span className={`inline-flex items-center gap-1.5 text-[11px] ${liveMeta.tone}`}>
-              <span className={`size-1.5 rounded-full ${live === 'live' ? 'bg-[var(--success)]' : live === 'reconnecting' || live === 'connecting' ? 'animate-pulse bg-primary' : 'bg-muted-foreground'}`} aria-hidden="true" />
+              <span className={`size-1.5 rounded-full ${displayLive === 'live' ? 'bg-[var(--success)]' : displayLive === 'reconnecting' || displayLive === 'connecting' ? 'animate-pulse bg-primary' : 'bg-muted-foreground'}`} aria-hidden="true" />
               {liveMeta.label}
             </span>
           )}

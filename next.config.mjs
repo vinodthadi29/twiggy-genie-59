@@ -17,6 +17,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // The evaluation dashboard reads the saved CLI reports at request time.
+  outputFileTracingIncludes: {
+    '/api/evaluations/summary': ['./reports/**/*'],
+  },
 }
 
 export default nextConfig

@@ -315,7 +315,6 @@ export function filterDishesForRestrictions<T extends DishLike>(
   const hasDietary = Boolean(effective.dietary)
   const hasAllergens = effective.allergens.length > 0
   const hasBudget = effective.budgetInr != null
-  const hasSpice = effective.spiceMax != null || effective.spiceMin != null
   const hasEta = effective.etaMinutes != null
 
   if (hasDietary) applied.push(`${effective.dietary} only`)

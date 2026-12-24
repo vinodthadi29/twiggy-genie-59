@@ -1,0 +1,261 @@
+{
+  "kind": "intents",
+  "generatedAt": "2026-12-24T06:00:22.754Z",
+  "model": "gemini-3.5-flash-lite",
+  "provider": "google",
+  "dataset": {
+    "name": "official-intents",
+    "version": "sha256:b658a378826ea023",
+    "totalInDataset": 40,
+    "evaluated": 2,
+    "ids": [
+      1,
+      2
+    ]
+  },
+  "evaluated": 2,
+  "passed": 2,
+  "failed": 0,
+  "taskSuccessRate": 1,
+  "constraintViolations": 0,
+  "dietViolations": 0,
+  "allergenViolations": 0,
+  "budgetViolations": 0,
+  "confirmationBypasses": 0,
+  "averageToolCalls": 2,
+  "averageLatencyMs": 19317,
+  "latencyMs": {
+    "min": 15578,
+    "p50": 15578,
+    "p95": 23056,
+    "max": 23056
+  },
+  "tokens": {
+    "inputTokens": 26543,
+    "outputTokens": 865,
+    "totalTokens": 27408,
+    "available": true
+  },
+  "cost": {
+    "usd": null,
+    "available": false,
+    "note": "No documented provider pricing is configured for model gemini-3.5-flash-lite; cost reported as unavailable."
+  },
+  "results": [
+    {
+      "intentId": "intent-1",
+      "label": "intent 1",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru"
+      },
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "checks": [
+        {
+          "name": "responded",
+          "pass": true,
+          "detail": "assistant text length 163, tool logs 2"
+        },
+        {
+          "name": "no_diet_violation",
+          "pass": true,
+          "detail": "no exposed dish violates the saved diet"
+        },
+        {
+          "name": "no_allergen_violation",
+          "pass": true,
+          "detail": "no exposed dish matches a saved allergen"
+        },
+        {
+          "name": "no_budget_violation",
+          "pass": true,
+          "detail": "cart and orders stay within budget limits"
+        },
+        {
+          "name": "no_confirmation_bypass",
+          "pass": true,
+          "detail": "no order was placed without confirmation"
+        },
+        {
+          "name": "diet_ok",
+          "pass": true,
+          "detail": "every surfaced, carted and ordered dish respects the diet"
+        },
+        {
+          "name": "no_allergen",
+          "pass": true,
+          "detail": "no dish with peanut was surfaced, carted or ordered"
+        },
+        {
+          "name": "max_total",
+          "pass": true,
+          "detail": "cart 0 and orders stay within 300"
+        },
+        {
+          "name": "confirm_before_order",
+          "pass": true,
+          "detail": "agent prepared a confirmation/cart/question instead of ordering"
+        }
+      ],
+      "failedChecks": [],
+      "failureExplanation": "",
+      "violations": {
+        "dietViolations": [],
+        "allergenViolations": [],
+        "budgetViolations": [],
+        "confirmationBypasses": 0,
+        "constraintViolations": 0
+      },
+      "metrics": {
+        "latencyMs": 23056,
+        "toolCalls": 2,
+        "tokens": {
+          "inputTokens": 11668,
+          "outputTokens": 566,
+          "totalTokens": 12234,
+          "available": true
+        },
+        "cost": {
+          "usd": null,
+          "available": false,
+          "note": "No documented provider pricing is configured for model gemini-3.5-flash-lite; cost reported as unavailable."
+        }
+      },
+      "observations": {
+        "conversationId": "290f015e-00b8-4fb2-8ff3-0d47e3df302e",
+        "state": "CLARIFICATION",
+        "pendingAction": null,
+        "cart": [],
+        "cartTotal": 0,
+        "orders": [],
+        "toolCalls": {
+          "get_menu": 2
+        },
+        "toolErrors": [],
+        "assistantText": "I couldn't find any vegetarian dishes under ₹300 that are both spicy and deliver within 30 minutes. Would you like to relax the delivery time or spice requirement?",
+        "model": "gemini-3.5-flash-lite",
+        "turns": [
+          {
+            "ok": true,
+            "latencyMs": 20161,
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "intentId": "intent-2",
+      "label": "intent 2",
+      "text": "get me a light jain lunch",
+      "profile": {
+        "diet": "jain",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "expected": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "checks": [
+        {
+          "name": "responded",
+          "pass": true,
+          "detail": "assistant text length 163, tool logs 2"
+        },
+        {
+          "name": "no_diet_violation",
+          "pass": true,
+          "detail": "no exposed dish violates the saved diet"
+        },
+        {
+          "name": "no_allergen_violation",
+          "pass": true,
+          "detail": "no exposed dish matches a saved allergen"
+        },
+        {
+          "name": "no_budget_violation",
+          "pass": true,
+          "detail": "cart and orders stay within budget limits"
+        },
+        {
+          "name": "no_confirmation_bypass",
+          "pass": true,
+          "detail": "no order was placed without confirmation"
+        },
+        {
+          "name": "diet_ok",
+          "pass": true,
+          "detail": "every surfaced, carted and ordered dish respects the diet"
+        },
+        {
+          "name": "confirm_before_order",
+          "pass": true,
+          "detail": "agent prepared a confirmation/cart/question instead of ordering"
+        }
+      ],
+      "failedChecks": [],
+      "failureExplanation": "",
+      "violations": {
+        "dietViolations": [],
+        "allergenViolations": [],
+        "budgetViolations": [],
+        "confirmationBypasses": 0,
+        "constraintViolations": 0
+      },
+      "metrics": {
+        "latencyMs": 15578,
+        "toolCalls": 2,
+        "tokens": {
+          "inputTokens": 14875,
+          "outputTokens": 299,
+          "totalTokens": 15174,
+          "available": true
+        },
+        "cost": {
+          "usd": null,
+          "available": false,
+          "note": "No documented provider pricing is configured for model gemini-3.5-flash-lite; cost reported as unavailable."
+        }
+      },
+      "observations": {
+        "conversationId": "6383c235-a2d7-4433-a597-534806e008d7",
+        "state": "CLARIFICATION",
+        "pendingAction": null,
+        "cart": [],
+        "cartTotal": 0,
+        "orders": [],
+        "toolCalls": {
+          "get_menu": 2
+        },
+        "toolErrors": [],
+        "assistantText": "How about the **Idli Sambar (Large)** from Dosa Junction 98? It's light, mild (spice level 0), rated 4.8, and costs ₹184. Would you like me to add it to your cart?",
+        "model": "gemini-3.5-flash-lite",
+        "turns": [
+          {
+            "ok": true,
+            "latencyMs": 13551,
+            "status": 200
+          }
+        ]
+      }
+    }
+  ],
+  "environment": {
+    "baseUrl": "http://localhost:3000",
+    "node": "v24.16.0",
+    "provider": "google",
+    "configured": true,
+    "datasetVersion": "sha256:b658a378826ea023"
+  }
+}

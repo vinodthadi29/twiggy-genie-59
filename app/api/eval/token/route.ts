@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     dietary_preference: input.diet,
     allergens: input.allergens,
     city: input.city,
-    budget_inr: input.budget,
+    budget_inr: input.budget ?? null,
     preferred_spice_level: null,
   }, { onConflict: 'id' })
   if (profileError) {

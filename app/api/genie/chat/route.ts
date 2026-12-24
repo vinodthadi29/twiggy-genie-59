@@ -56,7 +56,7 @@ import { publicActionView } from '@/lib/genie/store'
 export const runtime = 'nodejs'
 export const maxDuration = 120
 
-const MAX_STEPS = 6
+const MAX_STEPS = 10
 const TOTAL_TIMEOUT_MS = 110_000
 const STEP_TIMEOUT_MS = 50_000
 

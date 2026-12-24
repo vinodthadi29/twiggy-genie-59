@@ -45,6 +45,16 @@ export type SafetyCode =
   | 'OUTSIDE_PROFILE_CITY'
   | 'SERVICE_UNAVAILABLE'
   | 'INVALID_REQUEST'
+  | 'GROUP_NOT_FOUND'
+  | 'GROUP_CLOSED'
+  | 'GROUP_FULL'
+  | 'GROUP_HAS_ITEMS'
+  | 'GROUP_RESTAURANT_REQUIRED'
+  | 'GROUP_RESTAURANT_MISMATCH'
+  | 'OWNER_CANNOT_LEAVE'
+  | 'INVITE_INVALID'
+  | 'INVITE_EXPIRED'
+  | 'INVITE_REVOKED'
 
 const allergenAliases: Record<string, string> = {
   milk: 'dairy', dairy: 'dairy', egg: 'egg', eggs: 'egg',
@@ -141,6 +151,16 @@ export function safetyMessage(code: SafetyCode | string): string {
     OUTSIDE_PROFILE_CITY: 'Twiggy only shows restaurants that deliver to your saved city.',
     SERVICE_UNAVAILABLE: 'The ordering service is temporarily unavailable. Please try again.',
     INVALID_REQUEST: 'Check the request details and try again.',
+    GROUP_NOT_FOUND: 'This group order was not found, or you are not a member of it.',
+    GROUP_CLOSED: 'This group order is no longer open for changes.',
+    GROUP_FULL: 'This group already has the maximum number of participants.',
+    GROUP_HAS_ITEMS: 'This group already has items. Ask the owner to clear them before switching restaurants.',
+    GROUP_RESTAURANT_REQUIRED: 'The group owner needs to choose a restaurant first.',
+    GROUP_RESTAURANT_MISMATCH: 'That dish is not on the chosen restaurant’s menu.',
+    OWNER_CANNOT_LEAVE: 'The group owner cannot leave. Cancel the group instead.',
+    INVITE_INVALID: 'This invite link is not valid.',
+    INVITE_EXPIRED: 'This invite link has expired. Ask the owner for a fresh link.',
+    INVITE_REVOKED: 'This invite link was revoked by the group owner.',
   }
   return messages[code as SafetyCode] ?? 'This action could not be completed safely. Review your food profile and basket, then try again.'
 }

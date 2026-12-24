@@ -355,3 +355,33 @@ Optional environment variables:
 
 - `ORDER_CONFIRMATION_TTL_SECONDS` — confirmation lifetime, default `300`, clamped to `30–900`.
 - `MCP_ALLOWED_ORIGINS` — comma-separated extra browser origins allowed to call `/mcp` cross-origin.
+
+## Evaluation dashboard (`/evaluations`)
+
+`/evaluations` is a public, read-only view of the evaluation evidence saved in `reports/`. It reads `/api/evaluations/summary`, which serves a sanitized projection of `reports/latest-{intents,security,mcp,backend,all}.json` (no tokens, no conversation ids, no user identities). Nothing on the page is typed in by hand.
+
+Run the suites against a running dev server (real model in `.env.development.local`):
+
+```sh
+pnpm eval:security   # 15 deterministic adversarial cases + 5 LLM adversarial cases
+pnpm eval:mcp        # MCP contract suite
+pnpm eval:backend    # backend suite
+pnpm eval            # official 40 intents through the real Genie agent
+pnpm eval:all        # wraps backend + mcp in one report
+```
+
+Each command writes a timestamped `reports/<ISO>-<kind>.{json,csv}` plus `reports/latest-<kind>.json`, which the dashboard and API pick up on the next refresh (the page has a Refresh button).
+
+Metrics reported: task success rate, constraint violations (diet, allergen, budget, confirmation bypasses), average tool calls, latency p50/p95/max, token usage and cost. Cost is shown as `unavailable` when no documented pricing exists for the configured model rather than being guessed.
+
+## Feast Together — group ordering (`/group`)
+
+Group ordering is live. A host creates a group order for a restaurant and city, shares an invitation link (`/group/join/[token]`), and members add dishes from their own verified profile using the same safety, budget and diet guardrails as a solo order. The token is stored only as a SHA-256 hash, expires, can be revoked, and only one active link exists at a time. When the host prepares the group order, totals are recomputed server-side from each member's cart and restaurant price, and each member confirms their own share. Orders above ₹2,000 require a second explicit host approval of the exact total. The host alone can place or cancel; placing is idempotent and concurrent placement produces exactly one order.
+
+Backend: `supabase/migrations/202612240009_feast_together_group_ordering.sql` (`group_orders`, `group_members`, `group_invitations`, `group_items`, `group_confirmations`, `tg_is_group_member`, and the group RPCs). Direct table writes are revoked; every write goes through a `security definer` RPC that re-checks membership and ownership. UI: `/group`, `/group/[id]`, `/group/join/[token]`. Tests: `pnpm test:group` (9 integration tests).
+
+## Security audit and verification
+
+- `docs/SECURITY_AUDIT.md` — findings, fixes, evidence and remaining risks.
+- Local checks that pass: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test:unit`, `pnpm test:group`, `pnpm eval:security`, `pnpm eval:mcp`, `pnpm eval:backend`, `pnpm eval`.
+- CI: a GitHub Actions workflow was prepared but could not be pushed because the connected GitHub App lacks `workflows` permission. Add `.github/workflows/ci.yml` with `pnpm install --frozen-lockfile && pnpm lint && pnpm exec tsc --noEmit && pnpm test:unit && pnpm build` from a repo with workflow permissions.

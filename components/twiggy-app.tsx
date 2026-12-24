@@ -12,7 +12,9 @@ import { AuthForm } from '@/components/auth-form'
 import { PasswordRecoveryForm } from '@/components/password-recovery-form'
 import { OnboardingForm } from '@/components/onboarding-form'
 import { GenieWorkspace } from '@/components/genie-workspace'
-import { EvaluationsPage, GroupOrdersPage, ProfilePage } from '@/components/account-pages'
+import { ProfilePage } from '@/components/account-pages'
+import { EvaluationsPage } from '@/components/evaluations/evaluations-dashboard'
+import { GroupJoinPage, GroupOrdersPage } from '@/components/group/group-pages'
 import { OrderDetailsPage, OrdersPage } from '@/components/orders-pages'
 import { ConnectCentre } from '@/components/connect-centre'
 import { DiscoveryPage, RestaurantPage } from '@/components/restaurant-pages'
@@ -59,6 +61,7 @@ function ApplicationShell({ route }: { route: string }) {
     if (route.startsWith('restaurants/')) return <RestaurantPage restaurantId={route.slice('restaurants/'.length)} />
     if (route === 'orders') return <OrdersPage />
     if (route.startsWith('orders/')) return <OrderDetailsPage orderId={route.slice('orders/'.length)} />
+    if (route.startsWith('group/join/')) return <GroupJoinPage token={route.slice('group/join/'.length)} />
     if (route === 'group' || route.startsWith('group/')) return <GroupOrdersPage groupId={route.startsWith('group/') ? route.slice('group/'.length) : undefined} />
     if (route === 'connect') return <ConnectCentre />
     if (route === 'evaluations') return <EvaluationsPage />

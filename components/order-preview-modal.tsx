@@ -75,29 +75,41 @@ function formatClock(totalSeconds: number) {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
-export function OrderPreviewModal({
-  open,
-  profileAddress,
-  onClose,
-  onOrderPlaced,
-}: {
+type OrderPreviewModalProps = {
   open: boolean
   profileAddress?: string | null
   onClose: () => void
   onOrderPlaced: () => void
+}
+
+/** Mounts a fresh dialog on each open so per-open state resets without effect-driven setState. */
+export function OrderPreviewModal({ open, profileAddress, onClose, onOrderPlaced }: OrderPreviewModalProps) {
+  if (!open) return null
+  return <OrderPreviewDialog profileAddress={profileAddress} onClose={onClose} onOrderPlaced={onOrderPlaced} />
+}
+
+function OrderPreviewDialog({
+  profileAddress,
+  onClose,
+  onOrderPlaced,
+}: {
+  profileAddress?: string | null
+  onClose: () => void
+  onOrderPlaced: () => void
 }) {
+  const initialAddress = profileAddress?.trim() ?? ''
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<Step>('review')
   const [preview, setPreview] = useState<PreviewPayload | null>(null)
   const [approval, setApproval] = useState<ApprovalPayload | null>(null)
   const [placed, setPlaced] = useState<PlacedPayload | null>(null)
-  const [address, setAddress] = useState('')
+  const [address, setAddress] = useState(initialAddress)
   const [loading, setLoading] = useState(false)
   const [approving, setApproving] = useState(false)
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
-  const [needsAddress, setNeedsAddress] = useState(false)
+  const [needsAddress, setNeedsAddress] = useState(initialAddress === '')
   const [expiresAt, setExpiresAt] = useState(0)
   const [remaining, setRemaining] = useState(0)
   const [approvalExpiresAt, setApprovalExpiresAt] = useState(0)
@@ -138,60 +150,43 @@ export function OrderPreviewModal({
   }, [])
 
   useEffect(() => {
-    if (!open) return
-    setStep('review')
-    setPreview(null)
-    setApproval(null)
-    setPlaced(null)
-    setError('')
-    setInvalidated(false)
-    setApprovalExpiresAt(0)
-    const initialAddress = profileAddress?.trim() ?? ''
-    setAddress(initialAddress)
-    if (initialAddress) {
-      void requestPreview(initialAddress)
-    } else {
-      setNeedsAddress(true)
-      setLoading(false)
-    }
-  }, [open, profileAddress, requestPreview])
+    if (!initialAddress) return
+    const timer = window.setTimeout(() => { void requestPreview(initialAddress) }, 0)
+    return () => window.clearTimeout(timer)
+  }, [initialAddress, requestPreview])
 
   useEffect(() => {
-    if (!open || !preview || !expiresAt || step === 'success') return
+    if (!preview || !expiresAt || step === 'success') return
     const tick = () => setRemaining(Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)))
     tick()
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
-  }, [open, preview, expiresAt, step])
+  }, [preview, expiresAt, step])
 
   useEffect(() => {
-    if (!open || !approvalExpiresAt || step !== 'final') return
+    if (!approvalExpiresAt || step !== 'final') return
     const tick = () => setApprovalRemaining(Math.max(0, Math.floor((approvalExpiresAt - Date.now()) / 1000)))
     tick()
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
-  }, [open, approvalExpiresAt, step])
+  }, [approvalExpiresAt, step])
 
   useEffect(() => {
-    if (!open) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     dialogRef.current?.focus()
     return () => {
       document.body.style.overflow = previousOverflow
     }
-  }, [open])
+  }, [])
 
   useEffect(() => {
-    if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !placing && !approving) onClose()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, placing, approving, onClose])
-
-  if (!open) return null
+  }, [placing, approving, onClose])
 
   const expired = Boolean(preview) && remaining <= 0 && step !== 'success'
   const approvalExpired = step === 'final' && approvalRemaining <= 0

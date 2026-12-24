@@ -43,7 +43,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const protectedRoots = ['/genie', '/discover', '/restaurants', '/orders', '/group', '/evaluations', '/profile', '/settings', '/onboarding']
+  // /evaluations is intentionally public: it renders the sanitized evaluation
+  // reports shipped with the app (no user data, tokens, or conversation ids).
+  const protectedRoots = ['/genie', '/discover', '/restaurants', '/orders', '/group', '/profile', '/settings', '/onboarding']
   const path = request.nextUrl.pathname
   const isProtected = protectedRoots.some((root) => path === root || path.startsWith(`${root}/`))
 

@@ -533,7 +533,7 @@ export async function confirmOrderAction(input: {
     return failResult(409, 'ADDITIONAL_APPROVAL_REQUIRED', 'That approval is no longer valid for this order. Approve the exact total again to continue.', next, { conversationState: 'AWAITING_CONFIRMATION' })
   }
 
-  let status: 'INVALIDATED' | 'EXPIRED' = code === 'CONFIRMATION_EXPIRED' ? 'EXPIRED' : 'INVALIDATED'
+  const status: 'INVALIDATED' | 'EXPIRED' = code === 'CONFIRMATION_EXPIRED' ? 'EXPIRED' : 'INVALIDATED'
   let message = messageForCode(code, payload)
   let httpStatus = 422
   if (result.transportError) {

@@ -32,6 +32,29 @@ type ConversationDetail = {
   messages: GenieUIMessage[]
 }
 
+function createGenieTransport() {
+  return new DefaultChatTransport<GenieUIMessage>({
+    api: '/api/genie/chat',
+    prepareSendMessagesRequest: ({ messages: list, trigger, body }) => {
+      const lastUser = [...list].reverse().find((item) => item.role === 'user')
+      const text = lastUser
+        ? lastUser.parts
+            .filter((part) => part.type === 'text')
+            .map((part) => (part as { text: string }).text)
+            .join('')
+        : ''
+      return {
+        body: {
+          conversationId: (body as { conversationId?: string | null } | undefined)?.conversationId ?? null,
+          messageId: lastUser?.id ?? '',
+          text,
+          regenerate: trigger === 'regenerate-message',
+        },
+      }
+    },
+  })
+}
+
 const SUGGESTED_PROMPTS = [
   'Something warm and comforting under ₹400',
   '300 rupaye ke andar kuch spicy veg dikhao',
@@ -186,26 +209,7 @@ export function GenieWorkspace() {
   }, [])
 
   const transport = useMemo(
-    () => new DefaultChatTransport<GenieUIMessage>({
-      api: '/api/genie/chat',
-      prepareSendMessagesRequest: ({ messages: list, trigger }) => {
-        const lastUser = [...list].reverse().find((item) => item.role === 'user')
-        const text = lastUser
-          ? lastUser.parts
-              .filter((part) => part.type === 'text')
-              .map((part) => (part as { text: string }).text)
-              .join('')
-          : ''
-        return {
-          body: {
-            conversationId: conversationIdRef.current,
-            messageId: lastUser?.id ?? '',
-            text,
-            regenerate: trigger === 'regenerate-message',
-          },
-        }
-      },
-    }),
+    () => createGenieTransport(),
     [],
   )
 
@@ -328,7 +332,7 @@ export function GenieWorkspace() {
     const id = await ensureConversation(text)
     if (!id) return
     setDraft('')
-    sendMessage({ text })
+    sendMessage({ text }, { body: { conversationId: id } })
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -409,7 +413,7 @@ export function GenieWorkspace() {
     setNotice('')
     clearError()
     stickRef.current = true
-    regenerate()
+    regenerate({ body: { conversationId } })
   }
 
   const firstName = account?.profile?.display_name?.split(' ')[0] || 'today'

@@ -10,5 +10,5 @@ export const evaluationProfileSchema = z.object({
   diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']),
   allergens: z.array(allergenInput).max(7).default([]).transform((values) => [...new Set(values)]),
   city: z.enum(cities),
-  budget: z.number().int().min(0).max(1_000_000),
+  budget: z.number().int().min(0).max(1_000_000).optional(),
 }).strict()

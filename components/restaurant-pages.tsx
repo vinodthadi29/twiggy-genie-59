@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowRight, MapPin, Search, Star } from 'lucide-react'
+import { MapPin, Search, Star } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { AllergenWarning, DietaryBadge, EmptyState, EtaIndicator, SafetyShield } from '@/components/food-ui'
 import { formatRupees, type DishRecord, type RestaurantRecord } from '@/lib/db-types'

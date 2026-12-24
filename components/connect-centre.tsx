@@ -116,7 +116,7 @@ function annotationBadges(annotations?: ToolAnnotation) {
 }
 
 export function ConnectCentre() {
-  const [origin, setOrigin] = useState('')
+  const [origin] = useState(() => (typeof window === 'undefined' ? '' : window.location.origin))
   const [diet, setDiet] = useState('veg')
   const [allergens, setAllergens] = useState<string[]>([])
   const [city, setCity] = useState('Bengaluru')
@@ -133,7 +133,6 @@ export function ConnectCentre() {
   const [sessionLoading, setSessionLoading] = useState(false)
 
   useEffect(() => {
-    setOrigin(window.location.origin)
     const supabase = createClient()
     void supabase.auth.getSession().then(({ data }) => {
       setSessionEmail(data.session?.user.email ?? null)
@@ -230,7 +229,7 @@ export function ConnectCentre() {
     }
   }
 
-  async function useSessionToken() {
+  async function applySessionToken() {
     setSessionLoading(true)
     setGenerateError('')
     try {
@@ -376,7 +375,7 @@ export function ConnectCentre() {
                 <p className="text-xs text-muted-foreground">Use your own profile as <span className="text-foreground">{sessionEmail}</span>.</p>
                 <button
                   type="button"
-                  onClick={() => void useSessionToken()}
+                  onClick={() => void applySessionToken()}
                   disabled={sessionLoading || generating}
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-semibold hover:bg-secondary disabled:opacity-45"
                 >

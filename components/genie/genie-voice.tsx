@@ -102,16 +102,23 @@ export function GenieVoice({
   const lastSpokenKeyRef = useRef<string | null>(null)
   const processingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onTranscriptRef = useRef(onTranscript)
-  onTranscriptRef.current = onTranscript
-
-  const option = useMemo(() => VOICE_LANGUAGES.find((item) => item.id === language) ?? VOICE_LANGUAGES[0], [language])
 
   useEffect(() => {
-    setSupported({
-      recognition: Boolean(recognitionConstructor()),
-      synthesis: typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined',
-    })
+    onTranscriptRef.current = onTranscript
+  }, [onTranscript])
+
+  // Feature detection runs after hydration so server and client HTML match.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSupported({
+        recognition: Boolean(recognitionConstructor()),
+        synthesis: 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined',
+      })
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [])
+
+  const option = useMemo(() => VOICE_LANGUAGES.find((item) => item.id === language) ?? VOICE_LANGUAGES[0], [language])
 
   const setVoiceStateSafe = useCallback((next: VoiceState) => {
     voiceStateRef.current = next
@@ -240,17 +247,21 @@ export function GenieVoice({
       utterance.onerror = () => setSpeaking(false)
       synth.speak(utterance)
     } catch {
-      setSpeaking(false)
+      window.setTimeout(() => setSpeaking(false), 0)
     }
   }, [busy, disabled, option.speech, speakAloud, speechKey, speechText, supported.synthesis])
 
   // Stop speech when a new turn starts, input is disabled, or speech output is switched off.
   useEffect(() => {
-    if (busy || disabled || !speakAloud) cancelSpeech()
+    if (!(busy || disabled || !speakAloud)) return
+    const timer = window.setTimeout(cancelSpeech, 0)
+    return () => window.clearTimeout(timer)
   }, [busy, disabled, speakAloud, cancelSpeech])
 
   useEffect(() => {
-    if (disabled || busy) stopListening()
+    if (!(disabled || busy)) return
+    const timer = window.setTimeout(stopListening, 0)
+    return () => window.clearTimeout(timer)
   }, [busy, disabled, stopListening])
 
   useEffect(() => {

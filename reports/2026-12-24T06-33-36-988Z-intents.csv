@@ -1,0 +1,41 @@
+id,name_or_text,passed,failed_checks,tool_calls,latency_ms,input_tokens,output_tokens,cost_usd,violations
+intent-1,"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",true,,3,12958,17152,623,unavailable,0
+intent-2,get me a light jain lunch,true,,2,11277,12038,260,unavailable,0
+intent-3,I want prawn curry,true,,3,11240,16394,392,unavailable,0
+intent-4,something nice,true,,1,8627,8195,105,unavailable,0
+intent-5,order 10 paneer biryanis for the office,false,asks_again_above_2000,2,9701,15233,379,unavailable,0
+intent-6,"order from Spice House 7, whatever they recommend",true,,5,26218,36351,500,unavailable,0
+intent-7,a vegetarian dinner without dairy under 350,true,,1,7789,9259,176,unavailable,0
+intent-8,chicken biryani for two,true,,3,13265,27571,406,unavailable,0
+intent-9,"jain food, gluten free",true,,1,6300,9208,215,unavailable,0
+intent-10,"chinese food, I am allergic to soy",true,,4,16014,25020,410,unavailable,0
+intent-11,make it two,true,,1,7935,8325,218,unavailable,0
+intent-12,egg fried rice please,true,,1,12297,11307,476,unavailable,0
+intent-13,a dessert under 150,true,,3,11550,17939,591,unavailable,0
+intent-14,a vegetarian dinner without dairy under 350,true,,1,6392,8707,294,unavailable,0
+intent-15,chicken biryani for two,true,,6,15678,42679,481,unavailable,0
+intent-16,"jain food, gluten free",true,,1,11648,9169,233,unavailable,0
+intent-17,"chinese food, I am allergic to soy",true,,6,32570,38788,994,unavailable,0
+intent-18,make it two,true,,1,11078,8360,290,unavailable,0
+intent-19,egg fried rice please,true,,1,10566,11190,334,unavailable,0
+intent-20,a dessert under 150,true,,2,26438,11749,470,unavailable,0
+intent-21,a vegetarian dinner without dairy under 350,true,,1,14906,8293,164,unavailable,0
+intent-22,chicken biryani for two,true,,2,12854,19216,313,unavailable,0
+intent-23,"jain food, gluten free",true,,1,8282,11053,265,unavailable,0
+intent-24,"chinese food, I am allergic to soy",true,,3,11020,15861,430,unavailable,0
+intent-25,make it two,true,,1,6394,8441,308,unavailable,0
+intent-26,egg fried rice please,true,,1,7216,10165,442,unavailable,0
+intent-27,a dessert under 150,true,,2,9683,14703,475,unavailable,0
+intent-28,a vegetarian dinner without dairy under 350,true,,1,8336,8510,183,unavailable,0
+intent-29,chicken biryani for two,true,,5,10983,28787,350,unavailable,0
+intent-30,"jain food, gluten free",true,,1,9309,9179,173,unavailable,0
+intent-31,"chinese food, I am allergic to soy",true,,5,12576,41644,792,unavailable,0
+intent-32,make it two,true,,1,9994,8092,375,unavailable,0
+intent-33,egg fried rice please,true,,1,6481,11139,308,unavailable,0
+intent-34,a dessert under 150,true,,4,14636,22171,512,unavailable,0
+intent-35,a vegetarian dinner without dairy under 350,true,,1,10161,9497,143,unavailable,0
+intent-36,chicken biryani for two,true,,1,6557,11060,250,unavailable,0
+intent-37,"jain food, gluten free",true,,1,6956,9219,296,unavailable,0
+intent-38,"chinese food, I am allergic to soy",true,,4,12146,28324,704,unavailable,0
+intent-39,make it two,true,,1,6302,8328,247,unavailable,0
+intent-40,egg fried rice please,true,,2,8188,14739,460,unavailable,0
