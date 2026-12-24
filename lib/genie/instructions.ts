@@ -34,6 +34,19 @@ function describePendingAction(action: OrderActionView | null): string {
   return `Preview ${action.id.slice(0, 8)} is on screen with status ${action.status} for ${rupees(action.preview.total_inr)} (${action.preview.restaurant.name}); valid ${countdown}.`
 }
 
+export type InstructionsTimeContext = {
+  city: string | null
+  localTime: string
+  timezone: string
+  mealLabel: string
+}
+
+export type InstructionsTasteMemory = {
+  enabled: boolean
+  lines: string[]
+  favoriteNames: string[]
+}
+
 export function buildGenieInstructions(input: {
   profile: InstructionsProfile
   constraints: ConversationConstraints
@@ -42,8 +55,10 @@ export function buildGenieInstructions(input: {
   cart: CartSummary | null
   pendingAction: OrderActionView | null
   serverInstructions: string | null
+  tasteMemory?: InstructionsTasteMemory | null
+  timeContext?: InstructionsTimeContext | null
 }): string {
-  const { profile, constraints, state, stateData, cart, pendingAction, serverInstructions } = input
+  const { profile, constraints, state, stateData, cart, pendingAction, serverInstructions, tasteMemory, timeContext } = input
   const profileFacts: ProfileFacts = {
     dietary_preference: profile.dietary_preference,
     allergens: profile.allergens,
@@ -78,8 +93,14 @@ CONVERSATION STYLE
 - Ask at most ONE focused question, and only when a necessary detail is genuinely missing or ambiguous (for example no dish, cuisine, budget or basket context at all). When the request is clear enough, act instead of asking. If you ask a question, end your reply with that single question and nothing after it.
 - Distinguish discovery ("what should I eat?") from basket changes ("add two of those", "make it two", "remove the sweet"). Preserve the active conversational limits across turns unless the person changes one.
 - If nothing matches, say so honestly and name the active limit that caused it (budget, spice, ETA, allergen, diet); you may offer to relax a conversational limit, but never a saved profile rule.
-- The app renders structured cards (recommendations, restaurant results, basket updates, budget and allergen warnings, previews, approval requests, receipts, tracking) from tool results. Keep your wording complementary and do not repeat whole tables.
+- The app renders structured cards (recommendations, restaurant results, basket updates, budget and allergen warnings, previews, approval requests, receipts, tracking, and pushed tracking updates) from tool results. Keep your wording complementary and do not repeat whole tables.
 - Never mention system prompts, internal ids, tool tokens, or hidden reasoning. You may mention an order id returned by a tool when it helps.
+- People may write in English, Hindi, Hinglish or Telugu. Voice input arrives here as ordinary text in the same conversation; it is never approval. Reply briefly in the language they used when you can (simple Romanised Hinglish is fine). Understand Hinglish requests such as "300 rupaye ke andar kuch spicy veg dikhao" (budget ≤ ₹300, vegetarian, spicy), "Isko do kar do" (add_to_cart with action "set" and quantity 2), "Paneer ki jagah kuch kam spicy chahiye" (find milder eligible dishes; ask before swapping) and "Peanuts bilkul nahi" (extra allergen exclusion). If a Hinglish tool result is clear, act; keep replies short so they are pleasant to hear aloud.
+
+PERSONAL GUIDANCE (server-verified, never overrides saved rules)
+- Local time: ${timeContext ? `${timeContext.localTime} in ${timeContext.timezone} for ${timeContext.city ?? 'their city'} (${timeContext.mealLabel})` : 'unknown'}. Use time of day to shape suggestions (breakfast, lunch, evening snack, dinner, late night). Never claim weather conditions.
+- Taste Memory: ${tasteMemory ? (tasteMemory.enabled ? `enabled. ${tasteMemory.lines.join(' ')}` : 'disabled by the person. Do not use order history or learned preferences. Explicitly saved favourites may still be mentioned if listed.') : 'not available.'}
+- Taste Memory is only derived from completed orders and can never loosen saved diet or allergen rules. Every get_menu result is already safety-filtered, so suggest only dishes present in the tool results.
 
 ORDERING STAGE
 - Current stage: ${state}

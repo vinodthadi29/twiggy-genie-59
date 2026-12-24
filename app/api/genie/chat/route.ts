@@ -16,6 +16,10 @@ import { buildGenieInstructions } from '@/lib/genie/instructions'
 import { buildModelTools, connectTwiggyMcp, TOOL_TIMEOUT_MS, type EmitFn, type McpToolSet } from '@/lib/genie/mcp-agent'
 import { createPreviewAction, reconcileAction } from '@/lib/genie/order-actions'
 import { resolveGenieModel } from '@/lib/genie/provider'
+import { syncTrackingUpdatesForOrder } from '@/lib/genie/tracking-updates'
+import { MEAL_LABELS, timeContextForCity } from '@/lib/personalization/craving-compass'
+import { describeTasteMemory } from '@/lib/personalization/taste-memory'
+import { loadTasteMemory } from '@/lib/personalization/taste-memory-server'
 import { mcpUrlForRequest, resolveGenieAccessToken } from '@/lib/genie/session'
 import {
   coerceStateData,
@@ -254,6 +258,19 @@ export async function POST(request: Request) {
     return Response.json({ error: 'This conversation history could not be loaded safely. Start a new conversation.' }, { status: 409 })
   }
 
+  // ---- Authenticated preference context for the agent ----------------------
+  let tasteMemoryInput: { enabled: boolean; lines: string[]; favoriteNames: string[] } | null = null
+  try {
+    const memory = await loadTasteMemory(context)
+    tasteMemoryInput = {
+      enabled: memory.enabled,
+      lines: describeTasteMemory(memory.summary, memory.favoriteDishNames),
+      favoriteNames: memory.favoriteDishNames,
+    }
+  } catch (memoryError) {
+    console.error('[genie] taste memory unavailable', { type: memoryError instanceof Error ? memoryError.name : typeof memoryError })
+  }
+  const timeContext = timeContextForCity(profileFacts.city)
   const instructions = buildGenieInstructions({
     profile: {
       ...profileFacts,
@@ -267,6 +284,13 @@ export async function POST(request: Request) {
     cart,
     pendingAction: pendingActionView,
     serverInstructions: mcpClient.instructions ?? null,
+    tasteMemory: tasteMemoryInput,
+    timeContext: {
+      city: timeContext.city,
+      localTime: timeContext.localTime,
+      timezone: timeContext.timezone,
+      mealLabel: MEAL_LABELS[timeContext.mealPeriod],
+    },
   })
 
   // ---- Compose the streamed UI response ------------------------------------
@@ -281,6 +305,7 @@ export async function POST(request: Request) {
     previewActionId: null as string | null,
     orderTracked: false,
     orderCancelled: false,
+    trackedOrderId: null as string | null,
     usedTools: [] as string[],
     lastCart: null as CartSummary | null,
   }
@@ -458,6 +483,18 @@ export async function POST(request: Request) {
           last_turn_at: new Date().toISOString(),
         }
         await updateConversationState(admin, conversation.id, userId, finalState, finalStateData)
+
+        // Mirror any persisted lifecycle events for the tracked order into this
+        // conversation as structured tracking updates (statuses already shown
+        // by a tool card in this chat are skipped).
+        const syncOrderId = turn.trackedOrderId ?? workingStateData.last_order_id
+        if (syncOrderId) {
+          try {
+            await syncTrackingUpdatesForOrder({ context, orderId: syncOrderId, admin })
+          } catch (syncError) {
+            console.error('[genie] tracking update push failed', { type: syncError instanceof Error ? syncError.name : typeof syncError })
+          }
+        }
       } catch (error) {
         console.error('[genie] post-turn persistence failed', { type: error instanceof Error ? error.name : typeof error })
       } finally {

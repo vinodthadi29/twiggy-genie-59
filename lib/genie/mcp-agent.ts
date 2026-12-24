@@ -270,6 +270,7 @@ export type AgentTurnState = {
     previewActionId: string | null
     orderTracked: boolean
     orderCancelled: boolean
+    trackedOrderId: string | null
     usedTools: string[]
   }
   emit: EmitFn
@@ -480,6 +481,8 @@ async function executeWrappedTool(
   if ((toolName === 'track_order' || toolName === 'cancel_order') && payload.ok === true) {
     if (toolName === 'track_order') state.turn.orderTracked = true
     if (toolName === 'cancel_order') state.turn.orderCancelled = true
+    const trackedOrder = payload.order as { id?: unknown } | undefined
+    if (typeof trackedOrder?.id === 'string') state.turn.trackedOrderId = trackedOrder.id
   }
 
   if (payload.ok === false && !errorCode) errorCode = typeof payload.code === 'string' ? payload.code : 'UNKNOWN'

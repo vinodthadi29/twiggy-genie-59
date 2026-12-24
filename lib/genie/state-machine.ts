@@ -46,13 +46,14 @@ const ALLERGEN_ALIASES: Record<string, string> = {
   pistachios: 'tree_nut',
 }
 
+// English, Hinglish (Latin) and Devanagari food words people actually say.
 const ALLERGEN_TOKENS: Array<[RegExp, string]> = [
-  [/\bpeanuts?\b|\bgroundnuts?\b/, 'peanut'],
-  [/\bshellfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|\blobster\b/, 'shellfish'],
-  [/\btree[\s-]?nuts?\b|\balmonds?\b|\bcashews?\b|\bwalnuts?\b|\bpistachios?\b/, 'tree_nut'],
-  [/\bdairy\b|\bmilk\b/, 'dairy'],
-  [/\beggs?\b/, 'egg'],
-  [/\bgluten\b|\bwheat\b/, 'gluten'],
+  [/\bpeanuts?\b|\bgroundnuts?\b|\bmoong?f?ali\b|\bmoongphali\b|मूंगफली/, 'peanut'],
+  [/\bshellfish\b|\bprawns?\b|\bshrimps?\b|\bcrab\b|\blobster\b|\bjhinga\b|झींगा/, 'shellfish'],
+  [/\btree[\s-]?nuts?\b|\balmonds?\b|\bcashews?\b|\bwalnuts?\b|\bpistachios?\b|\bbadam\b|\bkaju\b|\bakhrot\b|\bpista\b|बादाम|काजू|अखरोट|पिस्ता/, 'tree_nut'],
+  [/\bdairy\b|\bmilk\b|\bdoodh\b|\bdudh\b|दूध/, 'dairy'],
+  [/\beggs?\b|\banda\b|\bande\b|अंडा|अंडे/, 'egg'],
+  [/\bgluten\b|\bwheat\b|\bgehun\b|\bgehu\b|\batta\b|\bmaida\b|गेहूं|गेहूँ|आटा|मैदा/, 'gluten'],
   [/\bsoy(?:a|beans?)?\b/, 'soy'],
 ]
 
@@ -144,11 +145,16 @@ export function mergeConstraintsFromText(text: string, current: ConversationCons
   const lower = text.toLowerCase().replace(/\s+/g, ' ').trim()
   const next: ConversationConstraints = { ...current, extra_allergens: [...current.extra_allergens] }
 
-  if (/\b(jain)\b/.test(lower)) next.dietary = stricterDietary(next.dietary, 'jain')
-  else if (/\b(vegan|vegetarian|veg only|pure veg|no eggs?|no meat|no non[\s-]?veg)\b/.test(lower)) next.dietary = stricterDietary(next.dietary, 'veg')
+  const isNonVegMention = /\bnon[\s-]?veg\b/.test(lower)
+  const wantsVeg = /\b(vegan|vegetarian|veg only|pure veg|sirf veg|veg chahiye|shudh shakahari|shakahari|no eggs?|no meat|no non[\s-]?veg)\b|शाकाहारी|सिर्फ ?वेज|शुद्ध शाकाहारी/.test(lower)
+    || (/\bveg\b/.test(lower) && !isNonVegMention)
+
+  if (/\b(jain)\b|जैन/.test(lower)) next.dietary = stricterDietary(next.dietary, 'jain')
+  else if (wantsVeg) next.dietary = stricterDietary(next.dietary, 'veg')
   else if (/\b(eggetarian)\b/.test(lower)) next.dietary = stricterDietary(next.dietary, 'eggetarian')
 
-  const hasExclusionContext = /\b(no|without|avoid|free|allergic to|allergy to|can'?t have|cannot have|do not eat|don'?t eat|don'?t want)\b/.test(lower)
+  // "peanuts bilkul nahi", "mujhe doodh nahi chahiye", "no peanuts", "peanut se allergy"
+  const hasExclusionContext = /\b(no|without|avoid|free|allergic to|allergy to|can'?t have|cannot have|do not eat|don'?t eat|don'?t want|bilkul nahi|nahi chahiye|nai chahiye|mat dena|na daalo|na dalna|nahi khana|nahi khata|nahi khati|se allergy|se problem|allergy hai)\b|मत देना|नहीं चाहिए|बिल्कुल नहीं|एलर्जी/.test(lower)
   if (hasExclusionContext) {
     for (const [pattern, canonical] of ALLERGEN_TOKENS) {
       if (pattern.test(lower) && !next.extra_allergens.includes(canonical)) next.extra_allergens.push(canonical)
@@ -161,7 +167,13 @@ export function mergeConstraintsFromText(text: string, current: ConversationCons
     const budgetMatches = [
       /(?:under|below|less than|within|up to|max(?:imum)?|budget(?: is| of)?|spend(?: up to)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})(?!\s*(?:min|mins|minutes|minute|km|kms|%|stars?))/.exec(lower),
       /(?:₹|rs\.?|inr)\s*(\d{2,6})/.exec(lower),
-      /(\d{2,6})\s*(?:rupees|inr|rs)\b/.exec(lower),
+      /(\d{2,6})\s*(?:rupees|rupee|rupaye|rupay|rupye|inr|rs)\b/.exec(lower),
+      // Hinglish: "300 rupaye ke andar", "500 tak", "400 se kam", "300 me"
+      /(\d{2,6})\s*(?:rupaye|rupay|rupye|rupees|rupee|rs|₹)?\s*(?:ke andar|ke andhar|ke andar me|ke andar mein|tak|se kam|se niche|se neeche)\b/.exec(lower),
+      /(\d{2,6})\s*(?:me|mein|budget me|me budget)\b/.exec(lower.replace(/(\d)me\b/g, '$1 me')),
+      // Hindi (Devanagari): "300 रुपये के अंदर", "500 तक", "रु 300"
+      /(?:₹|रु\.?|रुपये?|रुपए)?\s*(\d{2,6})\s*(?:रुपये|रुपए|के अंदर|तक|से कम)/.exec(lower),
+      /(?:₹|रु\.?)\s*(\d{2,6})/.exec(lower),
     ]
     for (const match of budgetMatches) {
       if (!match) continue
@@ -173,29 +185,29 @@ export function mergeConstraintsFromText(text: string, current: ConversationCons
     }
   }
 
-  if (/\b(no rush|anytime|whenever|eta doesn'?t matter|doesn'?t matter how long|no time limit)\b/.test(lower)) {
+  if (/\b(no rush|anytime|whenever|eta doesn'?t matter|doesn'?t matter how long|no time limit|jaldi nahi|koi jaldi nahi)\b/.test(lower)) {
     next.eta_minutes = null
   } else {
-    const eta = /(?:within|in|under|by|less than)\s*(\d{1,3})\s*(?:min|mins|minutes|minute)\b/.exec(lower)
+    const eta = /(?:within|in|under|by|less than)\s*(\d{1,3})\s*(?:min|mins|minutes|minute)\b|\b(\d{1,3})\s*(?:min|mins|minutes|minute)\s*(?:ke andar|me|mein|tak)\b/.exec(lower)
     if (eta) {
-      const minutes = Number(eta[1])
+      const minutes = Number(eta[1] ?? eta[2])
       if (Number.isInteger(minutes) && minutes >= 15 && minutes <= 240) next.eta_minutes = minutes
-    } else if (/\b(quick|quickly|asap|fast|soon|fastest)\b/.test(lower)) {
+    } else if (/\b(quick|quickly|asap|fast|soon|fastest|jaldi|turant)\b/.test(lower)) {
       next.eta_minutes = next.eta_minutes ?? 35
     }
   }
 
-  if (/\b(any spice|spice doesn'?t matter|doesn'?t matter how spicy|any level of spice)\b/.test(lower)) {
+  if (/\b(any spice|spice doesn'?t matter|doesn'?t matter how spicy|any level of spice)\b|कोई भी तीखा/.test(lower)) {
     next.spice_max = null
     next.spice_min = null
   } else {
-    if (/\b(not spicy|no spice|not at all spicy|zero spice)\b/.test(lower)) {
+    if (/\b(not spicy|no spice|not at all spicy|zero spice|bilkul spicy nahi|bilkul teekha nahi|spicy nahi|teekha nahi|teekha mat|ekdum spicy nahi)\b|बिल्कुल तीखा नहीं|तीखा नहीं/.test(lower)) {
       next.spice_max = 1
       next.spice_min = null
-    } else if (/\b(mild|less spicy|low spice|mildly spicy|not too spicy|low on spice)\b/.test(lower)) {
+    } else if (/\b(mild|less spicy|low spice|mildly spicy|not too spicy|low on spice|kam spicy|kam teekha|kam mirchi|halka spicy|halka teekha)\b|कम तीखा|कम मिर्च/.test(lower)) {
       next.spice_max = 2
       next.spice_min = null
-    } else if (/\b(spicy|hot|fiery|extra spicy|very spicy)\b/.test(lower)) {
+    } else if (/\b(spicy|hot|fiery|extra spicy|very spicy|teekha|tez spicy|mirchi wala)\b|तीखा|तेज़/.test(lower)) {
       next.spice_min = 3
       next.spice_max = null
     }

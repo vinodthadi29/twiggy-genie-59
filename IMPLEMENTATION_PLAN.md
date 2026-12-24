@@ -5,6 +5,8 @@
 **Assessment:** India AI Open, Round 2 — AI Engineer (Build)  
 **Plan status:** Product UI and Supabase-backed account/data surfaces are implemented. Assessment-critical seed data, authenticated MCP, order placement/fulfillment, and official evaluation execution remain pending and must not be presented as complete.
 
+**Later delivery (authoritative details in `README.md`):** after the foundation phases recorded in the tables below, the project added the streaming Genie agent console with approval-gated ordering (migration 007) and the three follow-on experiences: **Genie Live** real-time tracking (deterministic persisted lifecycle, authenticated SSE with reconnect, active-order polling fallback, reorder re-validation, structured tracking updates pushed into Genie conversations), **Taste Memory and Craving Compass** (completed-order learning with inspect/disable/clear, documented deterministic ranking behind hard safety filters, discovery collections, city-timezone meal periods, persistent favourites), and **Genie Voice** (browser speech recognition/synthesis with review-before-send on the same chat path, Hinglish/Hindi constraint parsing, honest compatibility limits). Migration 008 adds the owner-scoped Taste Memory settings and favourites tables. The rows below describe the earlier foundation snapshot and are kept for history; treat `README.md` and the test suites as the current record.
+
 ## Status key
 
 - **Complete** — implemented and verified in this checkout.

@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { ClipboardList, Compass, LayoutDashboard, Link2, Menu, Moon, Settings2, Sun, UsersRound, UtensilsCrossed, X } from 'lucide-react'
+import { Brain, ClipboardList, Compass, LayoutDashboard, Link2, Menu, Moon, Settings2, Sun, UsersRound, UtensilsCrossed, X } from 'lucide-react'
+import { CompassPage } from '@/components/compass/compass-page'
+import { TasteMemoryPage } from '@/components/compass/taste-memory-page'
 import { MarketingHome } from '@/components/marketing-home'
 import { AuthForm } from '@/components/auth-form'
 import { PasswordRecoveryForm } from '@/components/password-recovery-form'
@@ -19,7 +21,9 @@ import { createClient } from '@/lib/supabase/client'
 
 const navigation = [
   { href: '/genie', label: 'Genie workspace', icon: LayoutDashboard },
+  { href: '/compass', label: 'Craving Compass', icon: Compass },
   { href: '/discover', label: 'Discover food', icon: Compass },
+  { href: '/taste-memory', label: 'Taste Memory', icon: Brain },
   { href: '/orders', label: 'Orders', icon: ClipboardList },
   { href: '/group', label: 'Group orders', icon: UsersRound },
   { href: '/connect', label: 'Tools & connections', icon: Link2 },
@@ -49,6 +53,8 @@ function ApplicationShell({ route }: { route: string }) {
 
   function pageContent() {
     if (route === 'genie') return <GenieWorkspace />
+    if (route === 'compass') return <CompassPage />
+    if (route === 'taste-memory') return <TasteMemoryPage />
     if (route === 'discover') return <DiscoveryPage />
     if (route.startsWith('restaurants/')) return <RestaurantPage restaurantId={route.slice('restaurants/'.length)} />
     if (route === 'orders') return <OrdersPage />

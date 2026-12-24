@@ -266,6 +266,36 @@ export function sanitizeStoredParts(parts: unknown, fallbackText = ''): unknown[
         cleaned.push(base)
         continue
       }
+      if (type === 'data-tracking-update' && part.data && typeof part.data === 'object') {
+        const data = part.data as Record<string, unknown>
+        const status = typeof data.status === 'string' ? data.status.slice(0, 32) : ''
+        if (!status) continue
+        cleaned.push({
+          type,
+          ...(typeof part.id === 'string' ? { id: part.id } : {}),
+          data: {
+            orderId: typeof data.orderId === 'string' ? data.orderId : '',
+            orderNumber: typeof data.orderNumber === 'string' ? data.orderNumber.slice(0, 16) : '',
+            status,
+            statusLabel: typeof data.statusLabel === 'string' ? data.statusLabel.slice(0, 48) : status,
+            note: typeof data.note === 'string' ? data.note.slice(0, 200) : null,
+            occurredAt: typeof data.occurredAt === 'string' ? data.occurredAt : '',
+            restaurantName: typeof data.restaurantName === 'string' ? data.restaurantName.slice(0, 120) : null,
+            etaMinutes: typeof data.etaMinutes === 'number' ? data.etaMinutes : 0,
+            estimatedDeliveryAt: typeof data.estimatedDeliveryAt === 'string' ? data.estimatedDeliveryAt : '',
+            canCancel: data.canCancel === true,
+            cancellationPolicy: typeof data.cancellationPolicy === 'string' ? data.cancellationPolicy.slice(0, 300) : '',
+            deliveryAddress: typeof data.deliveryAddress === 'string' ? data.deliveryAddress.slice(0, 240) : null,
+            items: Array.isArray(data.items)
+              ? data.items.slice(0, 20).map((item) => ({
+                  dish_name: typeof (item as { dish_name?: unknown })?.dish_name === 'string' ? String((item as { dish_name: string }).dish_name).slice(0, 120) : 'Dish',
+                  quantity: Number((item as { quantity?: unknown })?.quantity ?? 0) || 0,
+                }))
+              : [],
+          },
+        })
+        continue
+      }
       if (type === 'data-tool-trace' && part.data && typeof part.data === 'object') {
         const trace = part.data as Record<string, unknown>
         cleaned.push({
@@ -300,6 +330,7 @@ export function rowToUiMessage(row: MessageRow): GenieUIMessage {
     ...(typeof metadataRaw.steps === 'number' ? { steps: metadataRaw.steps } : {}),
     ...(metadataRaw.usage && typeof metadataRaw.usage === 'object' ? { usage: metadataRaw.usage as GenieMessageMetadata['usage'] } : {}),
     ...(typeof metadataRaw.error === 'string' && metadataRaw.error ? { error: metadataRaw.error.slice(0, 300) } : {}),
+    ...(metadataRaw.tracking === true ? { tracking: true } : {}),
     status: row.status === 'failed' || row.status === 'aborted' || row.status === 'streaming' ? (row.status === 'streaming' ? 'aborted' : row.status) : 'completed',
     createdAt: row.created_at,
   }

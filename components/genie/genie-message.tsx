@@ -15,6 +15,7 @@ import type {
   TrackedOrderOutput,
 } from '@/lib/genie/types'
 import { AgentLens } from './agent-lens'
+import { TrackingUpdateCard } from './tracking-update-card'
 import {
   BackendBlockCard,
   BudgetWarningCard,
@@ -160,6 +161,15 @@ export function GenieMessageBubble({
         )
       } else {
         content.push(<p key={`text-${index}`} className="whitespace-pre-wrap break-words">{text}</p>)
+      }
+    } else if (part.type === 'data-tracking-update') {
+      const data = part.data as { orderId?: unknown; status?: unknown } | undefined
+      if (data && typeof data.orderId === 'string' && typeof data.status === 'string') {
+        content.push(
+          <Fragment key={String(part.id ?? `tracking-${index}`)}>
+            <TrackingUpdateCard update={part.data as unknown as import('@/lib/genie/types').TrackingUpdateData} />
+          </Fragment>,
+        )
       }
     } else if (toolNameOf(part)) {
       const card = <ToolCard part={part} onSettled={onSettled} />

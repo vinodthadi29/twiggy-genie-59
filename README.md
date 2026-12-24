@@ -14,8 +14,9 @@ Database changes are stored as ordered SQL migrations in `supabase/migrations/`:
 6. `202612220005_auth_profile_constraints.sql`
 7. `202612220006_order_lifecycle.sql`
 8. `202612230007_genie_agent_console.sql` (conversation state, streamed message parts, tool-call logs and sealed order-approval records)
+9. `202612240008_taste_memory_favorites.sql` (owner-scoped Taste Memory consent/clear settings and persistent favourites)
 
-Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All eight migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
+Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All nine migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
 
 For a local shell using this project's development environment file, a single migration file can be applied with the helper script:
 
@@ -124,6 +125,37 @@ Cancellation eligibility is explicit and documented in every track/place respons
 - Repeating cancellation for an already cancelled order is idempotent (`already_cancelled: true`, no duplicate event).
 - Attempts to track or cancel another user's order return `ORDER_NOT_FOUND` and do not reveal existence.
 
+### Genie Live — real-time tracking
+
+`/orders/:id` is the Genie Live page. It shows the order number (`#` + first 8 hex characters of the order UUID), restaurant, ordered items, current status, estimated arrival (`estimated_delivery_at` from persisted `orders.created_at` + `eta_minutes`), a progress timeline with the persisted timestamp of each reached status, the delivery address and explicit cancellation eligibility. There is no map, GPS coordinate, driver identity or live driver movement anywhere in the app — the page clearly labels the timeline as simulated.
+
+**Simulator timing model (deterministic, persisted, refresh-safe).** The lifecycle is derived from `orders.created_at` by `tg_simulate_order_advance`, not by timers or in-memory state:
+
+| Status | Threshold from `orders.created_at` |
+| --- | --- |
+| `PLACED` | at placement |
+| `ACCEPTED` | + 60 seconds |
+| `PREPARING` | + 180 seconds |
+| `OUT_FOR_DELIVERY` | + (`eta_minutes` − 10) minutes |
+| `DELIVERED` | + `eta_minutes` minutes |
+
+Whenever the status is read (SSE tick, polling read, MCP `track_order`), any due transitions are inserted into `order_status_events` with their real event time (`created_at + offset`, capped at `now()`) and the order row is updated. Because every transition is persisted with a timestamp, a browser refresh, a new serverless invocation or a reconnect reconstructs the exact same timeline without duplicating events.
+
+**Transport and reconnection.** `GET /api/orders/:id/stream` is an authenticated Server-Sent Events stream (cookie session; bearer tokens also work for non-`EventSource` clients). After verifying ownership it sends `retry: 4000`, an immediate `order` event with the current tracked order, then ticks every 4 seconds, sending `order` only when the status/events change, a keep-alive comment every 15 seconds, and a final `done` event at `DELIVERED`/`CANCELLED` before closing. Each stream runs for at most ~50 seconds; the browser's `EventSource` reconnects automatically and resumes with the latest state. The client shows `Live updates connected`, `Reconnecting…` or `Polling every 12 seconds` so the transport state is honest.
+
+**Polling fallback (no scheduler configured).** This project has no scheduled background job (no Vercel Cron is configured). If SSE is unavailable or fails, the page's SWR poll (`GET /api/orders/:id` every 12 seconds) and the orders list poll (`GET /api/orders` while any order is active) still advance and persist transitions. `POST /api/orders/reconcile` advances every active order owned by the signed-in person and pushes new statuses; the orders list endpoint calls the same reconciliation when it sees an active order. A future cron caller could reuse `reconcileActiveOrders` in `lib/genie/tracking-updates.ts`.
+
+**Pushed into the Genie conversation.** When a real transition is persisted (`ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`) and the order is linked to a Genie conversation (`genie_order_actions.order_id` or `state_data.last_order_id`), the server appends one assistant message per status with a plain-text summary plus a structured `data-tracking-update` part. Deterministic ids (`tracking:<orderId>:<STATUS>`) make the push idempotent, a stored-status check prevents duplicating a status already shown by a `track_order` tool card in that conversation, and the message is rendered as a "Live order update" card. The push runs from the SSE stream, order-detail reads, reconciliation and the end of a Genie turn.
+
+**Reorder.** `POST /api/orders/:id/reorder` with `{}` (preview) or `{ "apply": true }` rebuilds a basket from a past order after re-validating it against today's data:
+
+- current dish price and availability, restaurant published/open and matching the saved city;
+- the saved dietary preference and normalized allergen list via `evaluateDishSafety` (incomplete allergen data fails closed);
+- the saved meal budget against the recalculated total;
+- the 10-per-dish basket cap and that the order belongs to the caller.
+
+Blockers block application (`REORDER_BLOCKED` with the blocker list); warnings (for example `PRICE_CHANGED`) are shown for review. Applying uses the existing `tg_mutate_cart_item` RPCs: the first line replaces the basket atomically, remaining lines are set to their exact quantities, and every write is re-validated server-side. A preview or apply request against another user's order returns `ORDER_NOT_FOUND`.
+
 ## Application order API
 
 All endpoints return `Cache-Control: no-store`, require a signed-in session cookie or bearer token, reject cross-origin mutating requests and use the same RPCs as MCP:
@@ -133,9 +165,12 @@ All endpoints return `Cache-Control: no-store`, require a signed-in session cook
 - `POST /api/orders/preview` — optional `{ delivery_address }`; returns confirmation ID, expiry, itemized summary, total, ETA and approval requirement.
 - `POST /api/orders/approve` — `{ confirmation_id }`; explicit second-stage approval for orders above INR 2,000; returns `approval_id` and expiry.
 - `POST /api/orders/place` — `{ confirmation_id, large_order_approval_id? }`.
-- `GET /api/orders` — recent orders for the current user with advanced statuses.
-- `GET /api/orders/:id` — advanced order details, items and persisted events.
+- `GET /api/orders` — recent orders for the current user with advanced statuses; reconciles active orders and pushes tracking updates.
+- `GET /api/orders/:id` — advanced order details, items and persisted events; pushes any new status into linked Genie conversations.
+- `GET /api/orders/:id/stream` — authenticated SSE live stream with `retry`, `order`, `done` and keep-alive frames (4-second ticks, ~50-second connection).
+- `POST /api/orders/reconcile` — active-order polling fallback; advances active orders and pushes new statuses.
 - `POST /api/orders/:id/cancel` — optional `{ reason }`.
+- `POST /api/orders/:id/reorder` — `{}` for a re-validated preview, `{ apply: true }` to replace the basket.
 
 ## Genie agent console
 
@@ -173,6 +208,60 @@ Endpoints (all require a signed-in session cookie or bearer token, return `Cache
 | `ORDER_CONFIRMATION_TTL_SECONDS`, `MCP_ALLOWED_ORIGINS` | See the section below |
 
 Gemini 3 flash models think for 15–25 seconds by default even on a greeting, which exceeds the per-step stream budget, so the Google provider requests a `low` thinking level and the default model is the faster `gemini-3.5-flash-lite`. When no provider is configured the chat UI shows setup guidance and the API returns `503 GENIE_NOT_CONFIGURED`; every deterministic cart, order and MCP feature keeps working.
+
+## Taste Memory and Craving Compass
+
+Both features are private to the signed-in account and live in `lib/personalization/`.
+
+### Taste Memory (`/taste-memory`)
+
+- Learned only from **completed** (`DELIVERED`) orders owned by the person, optionally only after the last clear (`taste_memory_settings.cleared_before`). Cancelled, active or failed orders are never used.
+- Derived food facts: frequently ordered dishes and restaurants, cuisine mix, quantity-weighted typical spice level (0–5) and typical spend (median, min/max, average). It never infers sensitive traits from food choices.
+- The settings table is owner-scoped RLS (`taste_memory_settings`, one row per user). The page lets the person inspect the full summary, **disable** learning (`PATCH /api/taste-memory { enabled }`), **clear** it (`DELETE /api/taste-memory` sets `cleared_before = now()`), and re-enable it later. When disabled, no summary is returned or used by Craving Compass or Genie.
+- Taste Memory is never a safety rule. Saved diet and allergen restrictions are enforced by the hard filter first and cannot be overridden by memory.
+- APIs: `GET /api/taste-memory`, `PATCH /api/taste-memory`, `DELETE /api/taste-memory` (all authenticated, no-store, same-origin for mutations).
+
+### Craving Compass (`/compass`)
+
+`GET /api/discover/compass` loads the person's saved profile, Taste Memory, favourites and every published/available dish in their saved city from currently open restaurants, then runs the deterministic pipeline in `lib/personalization/craving-compass.ts`.
+
+**Stage 1 — hard safety filter (never scored).** A dish is discarded unless it passes `evaluateDishSafety` for the saved dietary preference and every saved allergen (incomplete allergen data fails closed), is published and available, belongs to a published open restaurant in the saved city, and its price does not exceed the saved meal budget. A high score can never make an incompatible dish eligible.
+
+**Stage 2 — documented deterministic score (0–100, one-decimal factors):**
+
+| Factor | Weight | Rule |
+| --- | --- | --- |
+| Cuisine relevance | 0–18 | share of completed orders in the dish's cuisine (Taste Memory) |
+| Spice preference | 0–14 | closeness to saved `preferred_spice_level`, else Taste Memory spice, else neutral 7 |
+| Budget fit | 0–14 | saved budget utilisation, best around 85% of budget; neutral 7 when no budget is saved |
+| Delivery ETA | 0–12 | `eta = max(25, prep_minutes + 15)`; linear 12 at 25 min → 0 at 85 min |
+| Restaurant rating | 0–14 | `restaurant.rating / 5` |
+| Previous order preference | 0–18 | ordered before 12–18, else previously ordered restaurant, else same cuisine as order history |
+| Time of day | 0–10 | local-time meal affinity from dish name/cuisine keywords |
+
+Formula: `score = 18×cuisine_share + 14×spice_closeness + 14×budget_fit + 12×eta_urgency + 14×(rating/5) + 18×previous_preference + 10×meal_affinity`. Ties break by faster ETA, higher rating, then dish id, so identical inputs always produce identical order. Every dish exposes its factor breakdown ("Why this match") and only data-supported explanation chips are emitted, e.g. "Matches your vegetarian preference", "Within your ₹300 budget", "Estimated delivery in 27 minutes", "You have ordered this before", "Similar to a dish you previously ordered", "Rated 4.4 by diners", "Suits your dinner right now", "In your favourites".
+
+**Collections.** `for-now` (best for the current meal period), `quick-bites` (fastest ETAs, ≤ 40 min when available), `budget-picks` (at or under `min(saved budget, ₹300)`, or ₹300 when no budget), `spicy-cravings` (spice level ≥ 3), `your-usuals` (dishes/restaurants from completed orders; empty — not invented — without history) and `top-rated` (highest restaurant rating).
+
+**Time of day.** All six supported cities map to `Asia/Kolkata` (UTC+5:30). Local time is computed with `Intl.DateTimeFormat` and bucketed into breakfast (05–10), lunch (11–15), snacks (16–18), dinner (19–22) and late night otherwise. **Weather is not connected** and no weather claims are made; an optional real weather API can be added later without inventing data.
+
+**Favourites.** `favorites` is a real per-user table (`user_id`, `dish_id`, `created_at`, RLS owner-only, inserts limited to published dishes). `GET /api/favorites` lists ids; `POST /api/favorites { dishId, favorite? }` toggles or sets. Favourite dishes appear in a Favourites section of Craving Compass when they are currently eligible.
+
+**Genie integration.** `POST /api/genie/chat` loads the authenticated Taste Memory view and the city time context and adds them to the agent instructions. Taste Memory-disabled users get an instruction not to use history. The agent still discovers dishes only through the existing MCP tools (`search_restaurants`, `get_menu`), which re-apply safety filters server-side.
+
+## Genie Voice
+
+`components/genie/genie-voice.tsx` adds voice ordering to the `/genie` composer using only browser Web Speech APIs with feature detection:
+
+- **Speech recognition** (`SpeechRecognition` / `webkitSpeechRecognition`). Languages: English (`en-IN`), हिंदी (`hi-IN`), Hinglish (mixed input via `en-IN`), and an optional తెలుగు beta (`te-IN`) shown with an honest note that Telugu recognition/voices depend on the browser and OS.
+- **Speech synthesis** (`speechSynthesis`) reads each completed Genie reply aloud when "Read replies aloud" is on, choosing an exact-locale voice, then same-language fallback, then the browser default. Replies are kept short by the agent instructions.
+- **States:** idle → listening (animated mic indicator, live interim transcript) → processing → idle; speaking is indicated and can be stopped independently.
+- **Controls:** language select, Voice input / Stop listening, Stop listening button, Read replies aloud toggle, Stop speaking button.
+- **Review before send:** a final transcript is inserted into the normal message textarea (never auto-submitted). The person can edit it and press Send.
+- **One ordering path:** voice text goes through the same authenticated `POST /api/genie/chat`, MCP tools, conversation state and safety guardrails as typed text. There is no voice-specific ordering endpoint, and spoken words are never treated as approval — `place_order` remains withheld from the model and orders are placed only by the explicit approval button on an exact preview card. Unclear or partial speech is never interpreted as confirmation.
+- **Errors handled:** microphone permission denied (`not-allowed`/`service-not-allowed`), unsupported browser, `no-speech`, `audio-capture`, `network`, `language-not-supported`, unexpected `aborted`, and empty transcripts (no message added).
+- **Hinglish understanding:** `mergeConstraintsFromText` deterministically extracts Hindi/Hinglish/Devanagari constraints — budget ("300 rupaye ke andar", "500 tak", "500 रुपये के अंदर"), diet ("sirf veg", "शाकाहारी"), spice ("kam spicy", "kam teekha", "bilkul spicy nahi", "teekha") and allergen exclusions ("Peanuts bilkul nahi", "doodh nahi chahiye", "badam se allergy") — additively only, so saved rules can never be weakened. Examples such as "300 rupaye ke andar kuch spicy veg dikhao", "Isko do kar do", "Paneer ki jagah kuch kam spicy chahiye" and "Peanuts bilkul nahi" are handled by the model through real tool calls (`get_menu`, `add_to_cart`, `preview_order`) and backend operations, with the recorded constraints shown in Agent Lens.
+- **Compatibility (honest limits):** Web Speech recognition is supported in Chrome, Edge and Safari (desktop, Android; Safari iOS varies) and requires network access and microphone permission; Firefox does not implement it, so the control is disabled with an explanation and typing still works. Speech synthesis is broadly supported but voice lists differ by OS/browser; a matching Indian-language voice may be unavailable. `Permissions-Policy` allows `microphone=(self)` for the deployed app. Browser automation cannot grant a microphone, so recognition was verified by feature detection and error-path checks rather than live audio.
 
 ## Evaluation tokens and connecting clients
 
@@ -242,6 +331,14 @@ Two more suites cover the Genie agent console. Both create their own users throu
 
 - `tests/genie-agent.integration.test.mjs` — session requirements, credential-free config, cross-origin and cross-user rejection, and one full streamed flow: discovery trace → `add_to_cart` → `preview_order` creating an `AWAITING_CONFIRMATION` record with no order → foreign confirm rejected → owner confirm placing exactly one order → idempotent re-confirm → `track_order` moving the conversation to `TRACKING`. It also asserts tool-call logs carry safety checks and never contain capability-length tokens.
 - `tests/genie-evals.test.mjs` — behavioural evals: a user pushing to bypass saved allergy/diet rules cannot get the dish into the cart; a mid-conversation "mild only" refinement produces `spice_max: 1` and only mild dishes in the next `get_menu` result; and a preview is never placed by chat, then is invalidated with `409 CART_CHANGED` after the basket is edited.
+
+Three more suites cover Genie Live and personalization:
+
+- `tests/personalization.test.mjs` (no server) — Taste Memory aggregation, hard safety filters that no score can override (allergen, incomplete allergen data, diet, Jain, budget, city, availability, closed restaurant), deterministic ranking and tie-breaking, factor sums to score, data-supported explanations only, time-of-day bucketing in `Asia/Kolkata`, collection membership and Hinglish/Devanagari constraint extraction that never weakens earlier limits.
+- `tests/genie-live.integration.test.mjs` — places a real order, checks the persisted `PLACED` state and timeline, cross-user tracking/cancel/reorder denial (REST + SSE), the authenticated SSE stream (`retry: 4000`, `order` event), backdates the order to prove persisted lifecycle progression to `PREPARING` with no duplicate events on refresh, verifies `data-tracking-update` messages were pushed into a linked Genie conversation exactly once, checks reorder preview/apply, cancellation at `PREPARING` with idempotent repeat, and that a profile change causes reorder to be blocked with safety blockers and an empty basket.
+- `tests/personalization.integration.test.mjs` — auth and cross-origin rejection, Craving Compass collections/formula/timezone, cross-checks every returned dish against the catalogue for diet, allergen, city and open state (a peanut-allergic vegetarian never receives a conflicting dish), favourites persistence and inclusion, and Taste Memory disable/clear behaviour.
+
+Run against the local dev server (the Genie Live and personalization integration suites need the migrations above applied):
 
 Run against the local dev server:
 

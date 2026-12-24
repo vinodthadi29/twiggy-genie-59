@@ -121,12 +121,30 @@ export type GenieMessageMetadata = {
   }
   error?: string | null
   createdAt?: string
+  tracking?: boolean
+}
+
+export type TrackingUpdateData = {
+  orderId: string
+  orderNumber: string
+  status: string
+  statusLabel: string
+  note: string | null
+  occurredAt: string
+  restaurantName: string | null
+  etaMinutes: number
+  estimatedDeliveryAt: string
+  canCancel: boolean
+  cancellationPolicy: string
+  deliveryAddress: string | null
+  items: Array<{ dish_name: string; quantity: number }>
 }
 
 export type GenieDataParts = {
   'tool-trace': ToolTraceData
   'cart-live': LiveCartSignal
   'action-state': ActionRefreshSignal
+  'tracking-update': TrackingUpdateData
 }
 
 export type GenieUIMessage = UIMessage<GenieMessageMetadata, GenieDataParts>

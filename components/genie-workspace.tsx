@@ -11,6 +11,7 @@ import { EmptyState, SafetyShield } from '@/components/food-ui'
 import { OrderPreviewModal } from '@/components/order-preview-modal'
 import { GenieBasket } from '@/components/genie/genie-basket'
 import { GenieMessageBubble } from '@/components/genie/genie-message'
+import { GenieVoice } from '@/components/genie/genie-voice'
 import { stateLabel } from '@/lib/genie/state-machine'
 import type { CartSummary, GenieState, GenieUIMessage } from '@/lib/genie/types'
 import type { ProfileRecord } from '@/lib/db-types'
@@ -33,8 +34,8 @@ type ConversationDetail = {
 
 const SUGGESTED_PROMPTS = [
   'Something warm and comforting under ₹400',
+  '300 rupaye ke andar kuch spicy veg dikhao',
   'A mild Jain dinner that fits my budget',
-  'What can I order for two that isn’t spicy?',
   'Show me what fits my profile tonight',
 ]
 
@@ -242,6 +243,17 @@ export function GenieWorkspace() {
   })
 
   const busy = status === 'streaming' || status === 'submitted'
+  const speechTarget = useMemo(() => {
+    if (busy) return { key: null as string | null, text: null as string | null }
+    const last = [...messages].reverse().find((message) => message.role === 'assistant')
+    if (!last) return { key: null as string | null, text: null as string | null }
+    const text = last.parts
+      .filter((part) => part.type === 'text')
+      .map((part) => (part as { text?: string }).text ?? '')
+      .join(' ')
+      .trim()
+    return text ? { key: last.id, text } : { key: null as string | null, text: null as string | null }
+  }, [messages, busy])
   const configured = config?.configured === true
   const configLoading = !config && !configError
   const canSend = configured && Boolean(account?.user) && Boolean(account?.profile) && !loadingConversation
@@ -634,6 +646,14 @@ export function GenieWorkspace() {
             )}
 
             <SafetyShield compact profileReady={Boolean(account.profile.dietary_preference && Array.isArray(account.profile.allergens))} blockedItems={cart ? cart.items.filter((item) => !item.allergens_complete).length : 0} />
+
+            <GenieVoice
+              disabled={!configured || !account?.user || loadingConversation}
+              busy={busy}
+              onTranscript={(text) => setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text))}
+              speechText={speechTarget.text}
+              speechKey={speechTarget.key}
+            />
 
             <form onSubmit={handleSubmit} className="mt-3 flex items-end gap-2 rounded-2xl border border-border bg-card p-2 focus-within:border-primary">
               <label htmlFor="genie-message" className="sr-only">Message Twiggy Genie</label>
