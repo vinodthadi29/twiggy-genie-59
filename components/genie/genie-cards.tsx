@@ -47,7 +47,7 @@ function formatTime(iso: string | null | undefined) {
   if (!iso) return 'soon'
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return 'soon'
-  return date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+  return date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
 }
 
 function useCountdown(targetIso: string | null | undefined) {

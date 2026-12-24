@@ -29,6 +29,14 @@ import {
 
 type AnyPart = Record<string, unknown> & { type: string }
 
+/** Chat bubbles are plain text; the model occasionally slips into markdown emphasis. */
+function cleanGenieText(value: string): string {
+  return value
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+}
+
 const BLOCK_CODES = new Set([
   'ALLERGEN_VIOLATION',
   'ALLERGEN_DATA_UNKNOWN',
@@ -113,7 +121,7 @@ export function GenieMessageBubble({
 }) {
   const parts = message.parts as unknown as AnyPart[]
   const createdAt = message.metadata?.createdAt ? new Date(message.metadata.createdAt) : null
-  const timeLabel = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : null
+  const timeLabel = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null
 
   if (message.role === 'user') {
     const text = parts
@@ -140,7 +148,7 @@ export function GenieMessageBubble({
   parts.forEach((part, index) => {
     if (part.type === 'text' && typeof part.text === 'string' && part.text.trim()) lastTextIndex = index
   })
-  const lastText = lastTextIndex >= 0 ? String(parts[lastTextIndex].text ?? '').trim() : ''
+  const lastText = lastTextIndex >= 0 ? cleanGenieText(String(parts[lastTextIndex].text ?? '')).trim() : ''
   const status = message.metadata?.status
   const finishedFailed = status === 'failed'
   const finishedAborted = status === 'aborted'
@@ -149,7 +157,7 @@ export function GenieMessageBubble({
   const content: ReactNode[] = []
   parts.forEach((part, index) => {
     if (part.type === 'text' && typeof part.text === 'string' && part.text.trim()) {
-      const text = part.text.trim()
+      const text = cleanGenieText(part.text).trim()
       if (index === lastTextIndex && trailingQuestion) {
         const questionIndex = text.lastIndexOf(trailingQuestion)
         const before = questionIndex > 0 ? text.slice(0, questionIndex).trim() : ''

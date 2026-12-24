@@ -169,7 +169,7 @@ export function createTwiggyMcpServer(context: AuthenticatedUserContext) {
     description: 'List dishes that are available now and pass the authenticated user’s saved dietary, allergen, city and budget guardrails. Supply restaurant_id for one menu, or omit it to search eligible dishes across open restaurants in the saved city.',
     inputSchema: {
       restaurant_id: z.string().uuid().optional().describe('Restaurant UUID. Omit to search across eligible restaurants.'),
-      query: z.string().trim().max(80).optional().describe('Case-insensitive text matched against dish names.'),
+      query: z.string().trim().max(80).optional().describe('One or a few short food words (for example "paneer", "dal", "noodles"). A dish matches when its name contains any of those words.'),
       limit: z.number().int().min(1).max(50).optional().describe('Maximum dishes (1-50, default 20).'),
     },
     outputSchema: z.object({

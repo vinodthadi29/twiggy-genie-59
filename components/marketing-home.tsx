@@ -14,18 +14,18 @@ export function MarketingHome() {
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <TwiggyLogo />
-        <nav aria-label="Main navigation" className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-8 text-sm text-muted-foreground lg:flex">
           <a href="#how-it-works" className="transition-colors hover:text-foreground">How it works</a>
           <a href="#safety" className="transition-colors hover:text-foreground">Food safety</a>
           <a href="#connect" className="transition-colors hover:text-foreground">Open tools</a>
         </nav>
-        <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary sm:inline-flex">Log in</Link>
-          <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Start with a craving <ArrowRight aria-hidden="true" className="size-4" /></Link>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <Link href="/login" className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary sm:px-4">Log in</Link>
+          <Link href="/signup" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:gap-2 sm:px-4"><span className="sm:hidden">Get started</span><span className="hidden sm:inline">Start with a craving</span><ArrowRight aria-hidden="true" className="size-4" /></Link>
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-7xl gap-10 px-5 pb-16 pt-8 sm:px-8 md:grid-cols-[0.88fr_1.12fr] md:items-center md:gap-12 md:pb-24 md:pt-14">
+      <section className="mx-auto grid max-w-7xl gap-10 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[0.88fr_1.12fr] lg:items-center lg:gap-12 lg:pb-24 lg:pt-14">
         <div className="relative z-10">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-secondary/65 px-3 py-1.5 text-xs font-medium"><Sparkles aria-hidden="true" className="size-3.5 text-primary" /> A more human way to find dinner</div>
           <h1 className="max-w-[680px] text-balance font-serif text-5xl font-semibold leading-[1.05] tracking-[-0.06em] sm:text-6xl lg:text-7xl">Good food starts with a <span className="text-primary">conversation.</span></h1>
@@ -40,10 +40,10 @@ export function MarketingHome() {
         <div className="relative min-h-[390px] sm:min-h-[490px]">
           <div className="absolute inset-0 overflow-hidden rounded-[2rem] bg-secondary shadow-[var(--shadow-soft)]">
             <Image src="/images/twiggy-hero.png" alt="A fresh South Indian meal with crisp dosa, chutneys and sambar on a sunlit table" fill priority sizes="(max-width: 768px) 100vw, 55vw" className="object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-foreground/60 via-transparent to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-background sm:bottom-7 sm:left-7 sm:right-7">
+            <div className="absolute inset-0 bg-gradient-to-b from-foreground/70 via-foreground/10 to-transparent" />
+            <div className="absolute left-5 right-5 top-5 flex items-start justify-between gap-4 text-background sm:left-7 sm:right-7 sm:top-7">
               <div><p className="font-mono text-[10px] uppercase tracking-[0.18em] text-background/75">A table set for you</p><p className="mt-1 font-serif text-2xl font-semibold tracking-tight">No guesswork. Just good food.</p></div>
-              <span className="rounded-full border border-background/35 bg-foreground/20 px-3 py-1.5 text-xs backdrop-blur-sm">Food, with feeling</span>
+              <span className="hidden whitespace-nowrap rounded-full border border-background/35 bg-foreground/20 px-3 py-1.5 text-xs backdrop-blur-sm sm:inline-flex">Food, with feeling</span>
             </div>
           </div>
           <div className="absolute -bottom-7 left-4 w-[min(340px,88%)] rounded-2xl border border-border bg-background p-4 shadow-[var(--shadow-soft)] sm:-left-8 sm:p-5">
@@ -70,7 +70,7 @@ export function MarketingHome() {
         <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-2xl bg-foreground p-6 text-background"><h3 className="font-semibold">No made-up menus</h3><p className="mt-2 text-sm leading-relaxed text-background/70">Recommendations should be grounded in restaurant and dish data. If it is not connected, Twiggy will say so.</p></div><div className="rounded-2xl border border-border p-6"><h3 className="font-semibold">Allergens stay visible</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Menu tags are a helpful signal, not a medical guarantee. Always verify severe allergies and cross-contact with the restaurant.</p></div></div>
       </section>
 
-      <section id="connect" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 md:pb-24"><div className="flex flex-col gap-6 rounded-[2rem] bg-primary px-6 py-8 text-primary-foreground sm:px-10 sm:py-10 md:flex-row md:items-center md:justify-between"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary-foreground/70">Open by design</p><h2 className="mt-2 max-w-2xl font-serif text-3xl font-semibold tracking-[-0.04em]">Good tools belong at every table.</h2><p className="mt-2 max-w-xl text-sm leading-relaxed text-primary-foreground/80">Twiggy is being built to connect through trusted tools. No restaurant network or MCP endpoint is connected in this environment yet.</p></div><Link href="/connect" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary-foreground px-5 py-3 text-sm font-semibold text-primary transition-transform hover:-translate-y-0.5">Explore connections <ArrowRight aria-hidden="true" className="size-4" /></Link></div></section>
+      <section id="connect" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 md:pb-24"><div className="flex flex-col gap-6 rounded-[2rem] bg-primary px-6 py-8 text-primary-foreground sm:px-10 sm:py-10 md:flex-row md:items-center md:justify-between"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary-foreground/70">Open by design</p><h2 className="mt-2 max-w-2xl font-serif text-3xl font-semibold tracking-[-0.04em]">Good tools belong at every table.</h2><p className="mt-2 max-w-xl text-sm leading-relaxed text-primary-foreground/80">Twiggy orders through a live MCP endpoint with eight verified tools. Connect your own client, or read how every evaluation run is scored.</p></div><Link href="/connect" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary-foreground px-5 py-3 text-sm font-semibold text-primary transition-transform hover:-translate-y-0.5">Explore connections <ArrowRight aria-hidden="true" className="size-4" /></Link></div></section>
 
       <footer className="border-t border-border px-5 py-6 sm:px-8"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4"><TwiggyLogo compact /><p className="text-xs text-muted-foreground">A thoughtful food-ordering companion. Your choices stay yours.</p><div className="flex gap-4 text-xs text-muted-foreground"><Link href="/profile" className="hover:text-foreground">Preferences</Link><Link href="/evaluations" className="hover:text-foreground">Methodology</Link></div></div></footer>
     </main>

@@ -305,7 +305,7 @@ function OrderPreviewDialog({
                 <Check aria-hidden="true" className="size-5" />
               </span>
               <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                {placed.restaurant.name} received order <span className="font-mono text-foreground">{placed.order_id.slice(0, 8)}</span> for {formatInr(placed.total_inr)}. Estimated delivery {new Date(placed.estimated_delivery_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}. Payment is not collected by Twiggy.
+                {placed.restaurant.name} received order <span className="font-mono text-foreground">{placed.order_id.slice(0, 8)}</span> for {formatInr(placed.total_inr)}. Estimated delivery {new Date(placed.estimated_delivery_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} IST. Payment is not collected by Twiggy.
               </p>
               <dl className="mt-5 grid gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
                 <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Status</dt><dd className="font-semibold">{placed.status.replaceAll('_', ' ')}</dd></div>

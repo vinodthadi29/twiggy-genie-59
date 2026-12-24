@@ -109,11 +109,31 @@ export type GetMenuInput = {
   limit?: number
 }
 
+const DISH_QUERY_STOP_WORDS = new Set([
+  'a', 'an', 'and', 'any', 'are', 'dish', 'dishes', 'food', 'for', 'i', 'in', 'is', 'me', 'of', 'or',
+  'something', 'the', 'to', 'want', 'with',
+])
+
+/**
+ * Models often pass a phrase like "soup or curry or dal" as a query. Matching that
+ * whole string against a dish name never succeeds, so each meaningful word is
+ * matched independently instead.
+ */
+export function dishQueryTokens(query: string): string[] {
+  const tokens = query
+    .trim()
+    .toLocaleLowerCase('en-IN')
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 2 && !DISH_QUERY_STOP_WORDS.has(token))
+  return [...new Set(tokens)]
+}
+
 export async function getMenu(context: AuthenticatedUserContext, input: GetMenuInput) {
   const profile = await loadProfile(context)
   if (!profile) throw failure('UNAUTHORIZED')
   const limit = Math.min(Math.max(input.limit ?? 20, 1), 50)
   const query = input.query?.trim().toLocaleLowerCase('en-IN')
+  const queryTokens = query ? dishQueryTokens(query) : []
 
   let restaurant: RestaurantRow | null = null
   let dishRows: DishRow[] = []
@@ -184,7 +204,10 @@ export async function getMenu(context: AuthenticatedUserContext, input: GetMenuI
     if (profile.city && dishRestaurant.city !== profile.city) continue
     if (evaluateDishSafety(profile, dish, dishRestaurant, true) !== null) continue
     if (evaluateOrderBudget(profile, dish.price_inr) !== null) continue
-    if (query && !dish.name.toLocaleLowerCase('en-IN').includes(query)) continue
+    if (queryTokens.length > 0) {
+      const name = dish.name.toLocaleLowerCase('en-IN')
+      if (!queryTokens.some((token) => name.includes(token))) continue
+    }
     dishes.push({
       id: dish.id,
       name: dish.name,

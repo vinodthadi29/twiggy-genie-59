@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { AlertTriangle, Clock3, Leaf, ShieldCheck } from 'lucide-react'
 
 export function DietaryBadge({ type, jainFriendly = false }: { type: string; jainFriendly?: boolean }) {
@@ -19,7 +20,7 @@ export function SafetyShield({ compact = false, profileReady = false, blockedIte
   const detail = profileReady
     ? `${blockedItems ? `${blockedItems} item${blockedItems === 1 ? '' : 's'} blocked by the current menu/profile checks. ` : ''}Basket changes are rechecked server-side against your saved diet, normalized allergens, restaurant status and current prices. Unknown allergen data fails closed.`
     : 'Save your food profile before adding dishes. The server rechecks dietary rules, normalized allergens, restaurant status and prices for every basket change.'
-  return <div className="flex items-start gap-3 rounded-xl border border-border bg-secondary/60 p-4"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[var(--success)]" /><div><p className="text-sm font-semibold">Safety Shield · {profileReady ? 'Profile active' : 'Profile required'}</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail} Allergen tags cannot verify kitchen cross-contact; confirm severe allergies directly with the restaurant.</p>{!compact && <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Menu data is not a medical guarantee</p>}</div></div>
+  return <div className="flex items-start gap-3 rounded-xl border border-border bg-secondary/60 p-4"><ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[var(--success)]" /><div><p className="text-sm font-semibold">Safety Shield · {profileReady ? 'Profile active' : 'Profile required'}</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail} Allergen tags cannot verify kitchen cross-contact; confirm severe allergies directly with the restaurant.</p>{!profileReady && <Link href="/onboarding" className="mt-3 inline-flex items-center rounded-full bg-foreground px-3.5 py-1.5 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Set up your food profile</Link>}{!compact && <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Menu data is not a medical guarantee</p>}</div></div>
 }
 
 export function EmptyState({ title, detail, action }: { title: string; detail: string; action?: React.ReactNode }) {
