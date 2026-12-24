@@ -3,6 +3,7 @@ import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
 import { readLimitedJson, RequestBodyTooLargeError } from '@/lib/auth/read-limited-json'
 import { mutateCart } from '@/lib/commerce/cart'
 import { commerceErrorResponse, sameOriginOrNoOrigin } from '@/lib/commerce/shared'
+import { invalidateGenieOrderApprovals } from '@/lib/genie/order-actions'
 
 const requestSchema = z.object({
   dishId: z.string().uuid(),
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       action: input.action,
       quantity: input.quantity,
     })
+    await invalidateGenieOrderApprovals(context.user.id, 'CART_CHANGED')
     return Response.json(result, { headers: { 'Cache-Control': 'no-store, private' } })
   } catch (error) {
     return commerceErrorResponse(error)

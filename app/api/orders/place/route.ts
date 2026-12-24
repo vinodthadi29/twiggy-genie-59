@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
 import { readLimitedJson, RequestBodyTooLargeError } from '@/lib/auth/read-limited-json'
 import { placeOrder } from '@/lib/commerce/orders'
+import { invalidateGenieOrderApprovals } from '@/lib/genie/order-actions'
 import { TOKEN_PATTERN, commerceErrorResponse, sameOriginOrNoOrigin } from '@/lib/commerce/shared'
 
 const requestSchema = z.object({
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       confirmation_id: input.confirmation_id,
       large_order_approval_id: input.large_order_approval_id,
     })
+    await invalidateGenieOrderApprovals(context.user.id, 'ORDER_PLACED_ELSEWHERE', { conversationState: null })
     return Response.json(result, { headers: { 'Cache-Control': 'no-store, private' } })
   } catch (error) {
     return commerceErrorResponse(error)

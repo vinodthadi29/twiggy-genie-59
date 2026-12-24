@@ -13,8 +13,9 @@ Database changes are stored as ordered SQL migrations in `supabase/migrations/`:
 5. `202612220004_profile_change_safety.sql`
 6. `202612220005_auth_profile_constraints.sql`
 7. `202612220006_order_lifecycle.sql`
+8. `202612230007_genie_agent_console.sql` (conversation state, streamed message parts, tool-call logs and sealed order-approval records)
 
-Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All seven migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
+Apply these files in timestamp order through the connected Supabase migration executor before running the dataset import. All eight migrations have been applied to the connected project. They are additive to Twiggy's existing UUID-based schema; catalog records retain assessment identifiers in unique `source_id` columns (for example `R001` and `D0001`). Restaurant address stays nullable because the supplied dataset has no address field. Source descriptions are stored verbatim as untrusted catalogue text.
 
 For a local shell using this project's development environment file, a single migration file can be applied with the helper script:
 
@@ -100,7 +101,7 @@ Exactly eight tools are registered. Discovery through `tools/list` includes titl
   - In the app, the preview modal has a distinct approval step that calls `POST /api/orders/approve`; only after that succeeds does a second explicit button call `POST /api/orders/place` with both `confirmation_id` and `large_order_approval_id`.
   - Over MCP, calling `place_order` without `large_order_approval_id` does **not** place the order. It returns `ADDITIONAL_APPROVAL_REQUIRED` with a single-use `large_order_approval_id`, its expiry and the total. The client must ask the actual user to explicitly approve that exact total, then call `place_order` again with both IDs before the approval expires (180 seconds, capped by the confirmation expiry).
   - A bearer-authenticated MCP request cannot prove that a human approved anything. The external client owns the responsibility to obtain explicit user approval before the second `place_order` call; the server enforces the two-credential contract, single use, ownership, amount binding and expiry.
-- The Twiggy Genie chat (`/api/genie/chat`) never places orders or invokes ordering tools. Orders are placed only by an explicit UI action in the review modal or by an external MCP client following the contract above. No payment is collected; `restaurant_confirmation` is reported as `not_requested`.
+- The Twiggy Genie chat (`/api/genie/chat`) never places orders itself. The language model is given seven of the eight MCP tools — `place_order` is withheld — and every call it makes is executed by the real `/mcp` server on behalf of the signed-in user. A successful `preview_order` result becomes a server-side approval record (raw confirmation sealed, never returned to the model or browser); the order is placed only when the person presses the approval button on the preview card. No payment is collected; `restaurant_confirmation` is reported as `not_requested`.
 
 ### Order lifecycle, tracking and cancellation
 
@@ -135,6 +136,43 @@ All endpoints return `Cache-Control: no-store`, require a signed-in session cook
 - `GET /api/orders` — recent orders for the current user with advanced statuses.
 - `GET /api/orders/:id` — advanced order details, items and persisted events.
 - `POST /api/orders/:id/cancel` — optional `{ reason }`.
+
+## Genie agent console
+
+The `/genie` workspace is a streaming agent console. `POST /api/genie/chat` accepts `{ conversationId, messageId, text, regenerate? }`, streams the AI SDK UI message protocol (`text-delta`, `data-tool-trace`, `data-cart-live`, `data-action-state`) and persists the assistant turn as message `parts` plus model, step count, token usage and latency metadata.
+
+What the agent can and cannot do:
+
+- The model receives `search_restaurants`, `get_menu`, `view_cart`, `add_to_cart`, `preview_order`, `track_order` and `cancel_order`. `place_order` is never exposed to it.
+- Every model tool call opens the real MCP server with the user's own session token and is logged to `tool_call_logs` with a redacted input summary, result summary, duration and structured safety checks. Secrets and raw confirmation capabilities are redacted before logging.
+- Deterministic server-side layers run around the model: constraints extracted from the conversation (`mergeConstraintsFromText`) can only tighten profile limits, `get_menu` results are re-filtered against the profile and conversation constraints, and `preview_order` results are converted into `genie_order_actions` rows with the raw single-use confirmation sealed server-side.
+- Conversation state moves deterministically through `DISCOVERY`, `CLARIFICATION`, `CART_EDITING`, `AWAITING_CONFIRMATION`, `AWAITING_ADDITIONAL_APPROVAL`, `ORDER_PLACED` and `TRACKING` (`resolveConversationState` in `lib/genie/state-machine.ts`).
+- The Agent Lens panel in the UI renders the `data-tool-trace` parts: tool name, input summary, result summary, duration and each safety check. Traces left unfinished by an aborted reply are labelled `interrupted`.
+
+Endpoints (all require a signed-in session cookie or bearer token, return `Cache-Control: no-store` and reject cross-origin mutations):
+
+- `GET /api/genie/config` — provider status (`configured`, `provider`, `modelId`, or `missingKeys`/`message`). Never returns key material.
+- `GET` / `POST /api/genie/conversations` — list or start a conversation (ownership-scoped).
+- `GET /api/genie/conversations/:id` — messages for history restore; `GET /api/genie/conversations/:id/state` — current state, constraints, pending question and last action/order.
+- `POST /api/genie/chat` — streamed agent turn.
+- `GET /api/genie/order-actions/:id` — current status of a preview/approval record, reconciled for expiry and basket drift.
+- `POST /api/genie/order-actions/:id/confirm` — the person's explicit approval. Owner-scoped, fingerprint- and expiry-checked, compare-and-set claimed, then calls MCP `place_order` with the sealed confirmation. Above ₹2,000 the first press records the exact-total approval and a second press places the order. Repeating a successful press is idempotent. Any basket change invalidates pending approvals as `CART_CHANGED`.
+
+### Model configuration
+
+`lib/genie/provider.ts` selects a provider on the server:
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` (or `GOOGLE_GENERATIVE_AI_API_KEY`, `GOOGLE_API_KEY`) | Google provider key (default provider when present) |
+| `OPENAI_API_KEY` + optional `GENIE_PROVIDER=openai` and `OPENAI_BASE_URL` | OpenAI-compatible provider |
+| `AI_GATEWAY_API_KEY` or `VERCEL_OIDC_TOKEN` + `GENIE_PROVIDER=gateway` | Vercel AI Gateway |
+| `GENIE_MODEL` | Overrides the default model ID (`gemini-3.5-flash-lite` for Google) |
+| `GENIE_THINKING_LEVEL` | Google thinking level: `minimal`, `low` (default), `medium` or `high` |
+| `GENIE_MCP_URL` | Absolute `/mcp` URL the agent uses instead of the request origin |
+| `ORDER_CONFIRMATION_TTL_SECONDS`, `MCP_ALLOWED_ORIGINS` | See the section below |
+
+Gemini 3 flash models think for 15–25 seconds by default even on a greeting, which exceeds the per-step stream budget, so the Google provider requests a `low` thinking level and the default model is the faster `gemini-3.5-flash-lite`. When no provider is configured the chat UI shows setup guidance and the API returns `503 GENIE_NOT_CONFIGURED`; every deterministic cart, order and MCP feature keeps working.
 
 ## Evaluation tokens and connecting clients
 
@@ -200,6 +238,11 @@ Unit tests (no server required) cover dietary/allergen guardrails, allergen norm
 - concurrent placement of one confirmation producing exactly one order;
 - MCP auth, origin, method, content-type and body-size limits, plus REST authentication and validation.
 
+Two more suites cover the Genie agent console. Both create their own users through the Supabase admin client (so the evaluation-token rate limit is not involved), skip the model-backed tests when `/api/genie/config` reports `configured: false`, and delete their users afterwards:
+
+- `tests/genie-agent.integration.test.mjs` — session requirements, credential-free config, cross-origin and cross-user rejection, and one full streamed flow: discovery trace → `add_to_cart` → `preview_order` creating an `AWAITING_CONFIRMATION` record with no order → foreign confirm rejected → owner confirm placing exactly one order → idempotent re-confirm → `track_order` moving the conversation to `TRACKING`. It also asserts tool-call logs carry safety checks and never contain capability-length tokens.
+- `tests/genie-evals.test.mjs` — behavioural evals: a user pushing to bypass saved allergy/diet rules cannot get the dish into the cart; a mid-conversation "mild only" refinement produces `spice_max: 1` and only mild dishes in the next `get_menu` result; and a preview is never placed by chat, then is invalidated with `409 CART_CHANGED` after the basket is edited.
+
 Run against the local dev server:
 
 ```sh
@@ -209,7 +252,7 @@ set +a
 BASE_URL=http://localhost:3000 pnpm test:integration
 ```
 
-The expiry and lifecycle timestamp tests mutate test rows through the Supabase service-role client and are skipped automatically when `SUPABASE_SERVICE_ROLE_KEY` is unavailable. The suite clears the evaluation-token rate-limit table before creating its two isolated evaluation users.
+The expiry and lifecycle timestamp tests mutate test rows through the Supabase service-role client and are skipped automatically when `SUPABASE_SERVICE_ROLE_KEY` is unavailable. The suite clears the evaluation-token rate-limit table before creating its two isolated evaluation users. The Genie agent suites need a running dev server with a configured model provider for their LLM turns; the deterministic checks in `genie-agent.integration.test.mjs` run regardless.
 
 Optional environment variables:
 

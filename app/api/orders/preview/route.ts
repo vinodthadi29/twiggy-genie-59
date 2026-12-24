@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { getAuthenticatedUserContext } from '@/lib/auth/user-context'
 import { previewOrder } from '@/lib/commerce/orders'
+import { invalidateGenieOrderApprovals } from '@/lib/genie/order-actions'
 import {
   commerceErrorResponse,
   readOptionalLimitedJson,
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await previewOrder(context, { delivery_address: input.delivery_address })
+    await invalidateGenieOrderApprovals(context.user.id, 'SUPERSEDED')
     return Response.json(result, { headers: { 'Cache-Control': 'no-store, private' } })
   } catch (error) {
     return commerceErrorResponse(error)
