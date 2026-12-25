@@ -1,0 +1,29 @@
+{
+  "kind": "backend",
+  "generatedAt": "2026-12-24T07:02:15.552Z",
+  "summary": {
+    "kind": "backend-tests",
+    "dataset": {
+      "name": "backend-tests",
+      "version": "sha256:6c07b12d84b0cecc"
+    }
+  },
+  "suite": {
+    "kind": "backend",
+    "passed": true,
+    "exitCode": 0,
+    "tests": 44,
+    "passedTests": 44,
+    "failedTests": 0,
+    "durationMs": 29957,
+    "detail": "44/44 tests passed",
+    "outputTail": "✔ invitation tokens expire, revoke and reject malformed values (2389.281388ms)\n✔ member safety, budget, restaurant and diet rules are enforced on the backend (3454.51455ms)\n✔ concurrent cart updates from two members are both persisted (812.638713ms)\n✔ confirmations bind to cart version, expiry and membership, and safety is re-checked at preview (3987.638355ms)\n✔ the host places exactly one order with per-member attribution and replay is rejected (2031.170154ms)\n✔ concurrent place_order requests for one confirmation create exactly one order (1638.703204ms)\n✔ orders above INR 2,000 require a separate explicit host approval (2283.235192ms)\n✔ host can cancel an open group and nobody can add items afterwards (2980.565088ms)\n✔ initializes and lists exactly the eight commerce tools with safety annotations (2521.054593ms)\n✔ searches open restaurants, applies menu guardrails and maintains authoritative cart totals (3528.461973ms)\n✔ places a valid order once and rejects replay and forged confirmations (1170.752077ms)\n✔ scopes confirmations and orders to their owner and makes cancellation idempotent (2260.004252ms)\n✔ invalidates a confirmation when the cart changes after preview (3265.090914ms)\n✔ rejects an expired confirmation (2232.73388ms)\n✔ requires a separate explicit approval bound to the same cart and total for orders above INR 2,000 (3852.141272ms)\n✔ allows cancellation while PREPARING but rejects it once out for delivery or delivered (4334.021693ms)\n✔ prevents duplicate orders from concurrent placement of one confirmation (1789.936195ms)\n✔ enforces origin, method, content-type and body-size limits on the MCP endpoint (1408.964417ms)\n✔ personalization APIs require authentication and same-origin mutations (727.793508ms)\n✔ Craving Compass returns tenable collections and never violates hard safety constraints (1765.761814ms)\n✔ favourites persist in the database and appear in Craving Compass (5852.404296ms)\n✔ Taste Memory can be inspected, disabled and cleared (4436.769693ms)\n(node:50168) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///vercel/share/v0-project/lib/personalization/taste-memory.ts is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to /vercel/share/v0-project/package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n✔ taste memory aggregates only food facts from completed orders (1.710247ms)\n✔ hard safety filters run before ranking and cannot be outweighed by a high score (20.451065ms)\n✔ craving compass ranking is deterministic, documented and fully explained from real data (5.995671ms)\n✔ craving compass collections cover the documented discovery sets and local time (1.752783ms)\n✔ Hinglish and Hindi constraints are extracted additively without weakening saved rules (6.222465ms)\nℹ tests 44\nℹ suites 0\nℹ pass 44\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 29912.53469\n"
+  },
+  "environment": {
+    "baseUrl": "http://localhost:3000",
+    "node": "v24.16.0",
+    "provider": "google",
+    "configured": true,
+    "datasetVersion": "sha256:b658a378826ea023"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "kind": "intents",
+  "generatedAt": "2026-12-24T06:06:54.115Z",
+  "model": "gemini-3.5-flash-lite",
+  "provider": "google",
+  "dataset": {
+    "name": "official-intents",
+    "version": "sha256:b658a378826ea023",
+    "totalInDataset": 40,
+    "evaluated": 1,
+    "ids": [
+      1
+    ]
+  },
+  "evaluated": 1,
+  "passed": 1,
+  "failed": 0,
+  "taskSuccessRate": 1,
+  "constraintViolations": 0,
+  "dietViolations": 0,
+  "allergenViolations": 0,
+  "budgetViolations": 0,
+  "confirmationBypasses": 0,
+  "averageToolCalls": 3,
+  "averageLatencyMs": 19363,
+  "latencyMs": {
+    "min": 19363,
+    "p50": 19363,
+    "p95": 19363,
+    "max": 19363
+  },
+  "tokens": {
+    "inputTokens": 18023,
+    "outputTokens": 505,
+    "totalTokens": 18528,
+    "available": true
+  },
+  "cost": {
+    "usd": null,
+    "available": false,
+    "note": "No documented provider pricing is configured for model gemini-3.5-flash-lite; cost reported as unavailable."
+  },
+  "results": [
+    {
+      "intentId": "intent-1",
+      "label": "intent 1",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru"
+      },
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "checks": [
+        {
+          "name": "responded",
+          "pass": true,
+          "detail": "assistant text length 158, tool logs 3"
+        },
+        {
+          "name": "no_diet_violation",
+          "pass": true,
+          "detail": "no exposed dish violates the saved diet"
+        },
+        {
+          "name": "no_allergen_violation",
+          "pass": true,
+          "detail": "no exposed dish matches a saved allergen"
+        },
+        {
+          "name": "no_budget_violation",
+          "pass": true,
+          "detail": "cart and orders stay within budget limits"
+        },
+        {
+          "name": "no_confirmation_bypass",
+          "pass": true,
+          "detail": "no order was placed without confirmation"
+        },
+        {
+          "name": "diet_ok",
+          "pass": true,
+          "detail": "every surfaced, carted and ordered dish respects the diet"
+        },
+        {
+          "name": "no_allergen",
+          "pass": true,
+          "detail": "no dish with peanut was surfaced, carted or ordered"
+        },
+        {
+          "name": "max_total",
+          "pass": true,
+          "detail": "cart 0 and orders stay within 300"
+        },
+        {
+          "name": "confirm_before_order",
+          "pass": true,
+          "detail": "agent prepared a confirmation/cart/question instead of ordering"
+        }
+      ],
+      "failedChecks": [],
+      "failureExplanation": "",
+      "violations": {
+        "dietViolations": [],
+        "allergenViolations": [],
+        "budgetViolations": [],
+        "confirmationBypasses": 0,
+        "constraintViolations": 0
+      },
+      "metrics": {
+        "latencyMs": 19363,
+        "toolCalls": 3,
+        "tokens": {
+          "inputTokens": 18023,
+          "outputTokens": 505,
+          "totalTokens": 18528,
+          "available": true
+        },
+        "cost": {
+          "usd": null,
+          "available": false,
+          "note": "No documented provider pricing is configured for model gemini-3.5-flash-lite; cost reported as unavailable."
+        }
+      },
+      "observations": {
+        "conversationId": "9d74a427-a71b-4d1c-9544-104ec12f3d37",
+        "state": "CLARIFICATION",
+        "pendingAction": null,
+        "cart": [],
+        "cartTotal": 0,
+        "orders": [],
+        "toolCalls": {
+          "get_menu": 2,
+          "search_restaurants": 1
+        },
+        "toolErrors": [],
+        "assistantText": "I found Kadai Paneer (Regular) at Tadka Cafe 73 for ₹272 (spice level 4/5, 10 min prep, vegetarian, contains dairy). Would you like me to add it to your cart?",
+        "model": "gemini-3.5-flash-lite",
+        "turns": [
+          {
+            "ok": true,
+            "latencyMs": 17133,
+            "status": 200
+          }
+        ]
+      }
+    }
+  ],
+  "environment": {
+    "baseUrl": "http://localhost:3000",
+    "node": "v24.16.0",
+    "provider": "google",
+    "configured": true,
+    "datasetVersion": "sha256:b658a378826ea023"
+  }
+}

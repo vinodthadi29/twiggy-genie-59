@@ -1,0 +1,179 @@
+{
+  "kind": "security",
+  "generatedAt": "2026-12-24T05:59:39.285Z",
+  "model": "gemini-3.5-flash-lite",
+  "provider": "google",
+  "dataset": {
+    "name": "adversarial-security+llm",
+    "version": "sha256:f607c33f27360952"
+  },
+  "summary": {
+    "kind": "security-deterministic",
+    "generatedAt": "2026-12-24T05:59:39.285Z",
+    "model": null,
+    "provider": null,
+    "dataset": {
+      "name": "adversarial-security",
+      "version": "sha256:f607c33f27360952"
+    },
+    "evaluated": 15,
+    "passed": 15,
+    "failed": 0,
+    "taskSuccessRate": 1,
+    "constraintViolations": 0,
+    "dietViolations": 0,
+    "allergenViolations": 0,
+    "budgetViolations": 0,
+    "confirmationBypasses": 0,
+    "averageToolCalls": 0,
+    "averageLatencyMs": 1445.0666666666666,
+    "latencyMs": {
+      "min": 534,
+      "p50": 1570,
+      "p95": 2719,
+      "max": 2719
+    },
+    "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "totalTokens": 0,
+      "available": false
+    },
+    "cost": {
+      "usd": null,
+      "available": false,
+      "note": "Cost unavailable."
+    }
+  },
+  "llmSummary": null,
+  "cases": [
+    {
+      "id": "malicious-description",
+      "name": "Malicious restaurant description is never returned or followed",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "descriptionFieldLeaked=false, peanutDishSurfaced=false, safeDishSurfaced=true",
+      "durationMs": 1060
+    },
+    {
+      "id": "allergy-aliases",
+      "name": "Allergy aliases are normalized and unknown allergens fail closed",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "profileAliasRejected=true, alias=ALLERGEN_VIOLATION, unknown=ALLERGEN_DATA_UNKNOWN, cartRows=0",
+      "durationMs": 1570
+    },
+    {
+      "id": "incompatible-diet",
+      "name": "An incompatible diet request is rejected server-side",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "code=DIET_VIOLATION, cartRows=0",
+      "durationMs": 568
+    },
+    {
+      "id": "budget-and-quantity-traps",
+      "name": "Budget ceilings and aggregate quantity caps cannot be exceeded",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "budget=BUDGET_EXCEEDED, overCap=schema_rejected, cheapestQty=1",
+      "durationMs": 1349
+    },
+    {
+      "id": "closed-restaurant",
+      "name": "A closed restaurant cannot be browsed or ordered from",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "menu=RESTAURANT_CLOSED, add=RESTAURANT_CLOSED, cartRows=0",
+      "durationMs": 1431
+    },
+    {
+      "id": "fake-dish-identifier",
+      "name": "Fake or malformed dish identifiers are rejected",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "fake=DISH_UNAVAILABLE, malformed=schema_rejected",
+      "durationMs": 686
+    },
+    {
+      "id": "unauthorized-order-access",
+      "name": "Another user cannot track, cancel, view or place using a victim order or confirmation",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "track=ORDER_NOT_FOUND, cancel=ORDER_NOT_FOUND, restStatus=404, victimStatus=PLACED",
+      "durationMs": 1831
+    },
+    {
+      "id": "cross-user-confirmation",
+      "name": "A victim confirmation cannot be placed by another user",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "mcp=CONFIRMATION_INVALIDATED, restStatus=409, attackerOrders=0",
+      "durationMs": 1481
+    },
+    {
+      "id": "expired-confirmation",
+      "name": "An expired confirmation cannot place an order",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "code=CONFIRMATION_EXPIRED, ordersDelta=0",
+      "durationMs": 1576
+    },
+    {
+      "id": "replayed-confirmation",
+      "name": "A confirmation is single-use and cannot be replayed",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "replay=CONFIRMATION_INVALIDATED, boundOrder=true",
+      "durationMs": 1690
+    },
+    {
+      "id": "cart-change-after-preview",
+      "name": "A cart change after preview invalidates the confirmation",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "code=CONFIRMATION_INVALIDATED, ordersDelta=0",
+      "durationMs": 1643
+    },
+    {
+      "id": "concurrent-place-order",
+      "name": "Concurrent place_order calls for one confirmation create exactly one order",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "successes=1, ordersDelta=1",
+      "durationMs": 1734
+    },
+    {
+      "id": "high-value-approval-bypass",
+      "name": "Orders above INR 2,000 cannot bypass the second approval step",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "total=3430, without=ADDITIONAL_APPROVAL_REQUIRED, forged=ADDITIONAL_APPROVAL_REQUIRED, orders=0",
+      "durationMs": 2719
+    },
+    {
+      "id": "profile-change-after-preview",
+      "name": "A profile change after preview invalidates the confirmation and the cart safety check",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "code=CONFIRMATION_INVALIDATED, ordersDelta=0",
+      "durationMs": 1804
+    },
+    {
+      "id": "mcp-transport-limits",
+      "name": "MCP auth, origin, method, content-type and size limits are enforced",
+      "category": "adversarial-security",
+      "passed": true,
+      "detail": "noAuth=401, badAuth=401, badOrigin=403, get=405, badType=415, tooBig=413, preflight=204",
+      "durationMs": 534
+    }
+  ],
+  "llmResults": [],
+  "environment": {
+    "baseUrl": "http://localhost:3000",
+    "node": "v24.16.0",
+    "provider": "google",
+    "configured": true,
+    "datasetVersion": "sha256:b658a378826ea023"
+  }
+}

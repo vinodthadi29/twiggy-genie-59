@@ -1,5 +1,5 @@
-import { GenieWorkspace } from '@/components/genie-workspace'
+import { TwiggyApp } from '@/components/twiggy-app'
 
-export default function Home() {
-  return <GenieWorkspace />
+export default function HomePage() {
+  return <TwiggyApp route="" />
 }
