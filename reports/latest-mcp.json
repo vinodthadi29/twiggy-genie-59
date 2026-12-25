@@ -1,6 +1,6 @@
 {
   "kind": "mcp",
-  "generatedAt": "2026-12-24T07:01:49.649Z",
+  "generatedAt": "2026-12-25T12:48:00.986Z",
   "summary": {
     "kind": "mcp-contract",
     "dataset": {
@@ -15,9 +15,9 @@
     "tests": 10,
     "passedTests": 10,
     "failedTests": 0,
-    "durationMs": 24839,
+    "durationMs": 24181,
     "detail": "10/10 tests passed",
-    "outputTail": "✔ initializes and lists exactly the eight commerce tools with safety annotations (2296.378878ms)\n✔ searches open restaurants, applies menu guardrails and maintains authoritative cart totals (3303.505132ms)\n✔ places a valid order once and rejects replay and forged confirmations (1119.385059ms)\n✔ scopes confirmations and orders to their owner and makes cancellation idempotent (2136.812152ms)\n✔ invalidates a confirmation when the cart changes after preview (2828.1851ms)\n✔ rejects an expired confirmation (2098.687216ms)\n✔ requires a separate explicit approval bound to the same cart and total for orders above INR 2,000 (3526.941932ms)\n✔ allows cancellation while PREPARING but rejects it once out for delivery or delivered (4234.561444ms)\n✔ prevents duplicate orders from concurrent placement of one confirmation (1782.741878ms)\n✔ enforces origin, method, content-type and body-size limits on the MCP endpoint (1240.65185ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 24804.831142\n"
+    "outputTail": "✔ initializes and lists exactly the eight commerce tools with safety annotations (2053.991463ms)\n✔ searches open restaurants, applies menu guardrails and maintains authoritative cart totals (3184.397573ms)\n✔ places a valid order once and rejects replay and forged confirmations (1297.829418ms)\n✔ scopes confirmations and orders to their owner and makes cancellation idempotent (2575.793683ms)\n✔ invalidates a confirmation when the cart changes after preview (3104.405599ms)\n✔ rejects an expired confirmation (2089.821488ms)\n✔ requires a separate explicit approval bound to the same cart and total for orders above INR 2,000 (3441.237757ms)\n✔ allows cancellation while PREPARING but rejects it once out for delivery or delivered (3558.804213ms)\n✔ prevents duplicate orders from concurrent placement of one confirmation (1562.278064ms)\n✔ enforces origin, method, content-type and body-size limits on the MCP endpoint (1049.308425ms)\nℹ tests 10\nℹ suites 0\nℹ pass 10\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 24146.518092\n"
   },
   "environment": {
     "baseUrl": "http://localhost:3000",

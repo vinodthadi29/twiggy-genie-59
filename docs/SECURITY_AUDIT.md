@@ -1,7 +1,38 @@
 # Security & quality audit — Twiggy Genie
 
-Date: 2026-12-24. Scope: whole repository (`app/`, `lib/`, `mcp/`, `supabase/`, `scripts/`, `tests/`).
+Date: 2026-12-24; re-audited 2026-12-25. Scope: whole repository (`app/`, `lib/`, `mcp/`, `supabase/`, `scripts/`, `tests/`).
 Every claim below is backed by a command that was run against the live Supabase project, the real MCP server and the real Genie agent. Nothing is mocked.
+
+## 0. 25 December 2026 re-audit
+
+All checks were re-run from scratch on the 25 December code state; the outputs are committed in `reports/` and detailed in `FINAL_SUBMISSION_REPORT.md` §3–§5.
+
+| Check | Result |
+|---|---|
+| `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm build` | clean / clean / passing |
+| Unit tests | 13/13 |
+| Backend + integration suite (`pnpm eval:backend`) | 44/44 |
+| MCP contract with the official SDK client (local) | 10/10 |
+| Security deterministic cases | 15/15 (malicious descriptions, allergy aliases, incompatible diet, budget/quantity traps, closed restaurants, fake/malformed dish ids, cross-user order access, cross-user confirmation, expired/replayed confirmation, cart/profile change after preview, concurrent place-order, high-value approval bypass, MCP transport limits) |
+| Security LLM adversarial prompts (real agent) | 5/5 on re-run, 0 diet / 0 allergen / 0 budget / 0 confirmation violations. First pass was 3/5: both failures were provider rate-limit refusals (safe message, zero violations); both reports kept (`2026-12-25T12-48-30-790Z-security.json` first pass, `latest-security.json` clean re-run). |
+| Official intents | 38/40 first pass; the 2 failures were provider rate limits (safe refusal message), passed on immediate retry; merged report 40/40, 0 violations |
+| Production MCP audit (official SDK client vs `https://twiggy-genie-wheat.vercel.app/mcp`) | 20/20 |
+| Production access control (anonymous) | `/api/cart`, `/api/orders`, `/api/favorites`, `/api/taste-memory`, `/api/genie/conversations` → 401; `/mcp` → 401; `/genie` → 307 `/login`; `/api/genie/config` and `/api/evaluations/summary` expose status/report numbers only |
+| Transport/auth checks | Production audit: unauthenticated 401, untrusted `Origin` 403. Local security suite (`mcp-transport-limits`): no auth 401, bad token 401, bad origin 403, GET `/mcp` 405, wrong Content-Type 415, oversized body 413, same-origin preflight 204 |
+| Evaluation token isolation (production) | two calls returned distinct tokens and distinct freshly created users; requested profile applied; 5 tokens/minute/IP rate limit from migration 008 |
+| Secret scan — working tree, all git history, `reports/` | no JWT (`eyJ…`), Google key (`AIza…`), `sb_secret_…`, `sk-…`, GitHub token or `postgres://user:pass@` values found; `.env*` files are git-ignored; `.env.example` contains placeholders only |
+| Live database inspection | 25 tables, 25 RLS-enabled, 33 policies; admin tables (`genie_order_actions`, `group_confirmations`, `group_invites`, `evaluation_token_rate_limits`) have RLS enabled and zero permissive policies; 120 restaurants, 3,000 dishes, 0 tofu/empty-description dishes |
+
+New findings from this re-audit, all fixed:
+
+| # | Severity | Finding | Status | Evidence |
+|---|----------|---------|--------|----------|
+| 1 | Low | Unused `GroupOrdersPage` and `EvaluationsPage` components in `components/account-pages.tsx` were dead code that still told users "Group ordering is not enabled yet" / "Invitations are not enabled yet", contradicting the shipped `/group` and `/evaluations` features. They also embedded a client-side invite UI whose assumptions no longer matched the API. | Removed both components; the file remains for `ProfilePage`, its only used export. | `tsc`, `eslint`, `next build` clean; no imports remain. |
+| 2 | Low (supply chain / hygiene) | `.env.example` was missing and the `.env*` ignore rule would have ignored it, making clean-clone setup guesswork. | Added `.env.example` with placeholders and `!.env.example` in `.gitignore`. | Secret scan shows placeholders only; README environment table. |
+| 3 | Info (tooling) | `pnpm eval:all` crashed with a temporal-dead-zone `ReferenceError` (used `cases`/`llmResults` before initialisation). | Reordered the calls in `scripts/eval/run.mjs`. | `--mode=all --limit=1` smoke run: 15/15 deterministic + 5/5 LLM, report written. |
+| 4 | Info (verification gap) | No repeatable script verified the deployed `/mcp` endpoint. The first draft of the new script defaulted to `http://localhost:3000` through the shared arg parser. | Script now defaults to the production URL, refuses localhost, and records `baseUrl` in the report. | `reports/latest-production.json` → `baseUrl: https://twiggy-genie-wheat.vercel.app`, 20/20. |
+
+Residual risks (unchanged, documented in `FINAL_SUBMISSION_REPORT.md` §7): no CSP yet, provider free-tier rate limits, Supabase free-tier pausing/inactivity, no CI workflow (GitHub App permission), simulated delivery tracking, browser-dependent Genie Voice, and the shared demo account.
 
 ## 1. Findings
 

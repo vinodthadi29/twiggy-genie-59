@@ -2,7 +2,210 @@
 
 Crave it. Say it. Genie it.
 
-**Submission documents:** `FINAL_SUBMISSION_REPORT.md` (verified requirement scorecard, evaluation results and honest limitations) and `docs/SECURITY_AUDIT.md` (findings fixed and per-property security evidence). The live evaluation dashboard is `/evaluations`.
+**Live application:** https://twiggy-genie-wheat.vercel.app  
+**Public repository:** https://github.com/vinodthadi29/twiggy-genie-59  
+**Production MCP endpoint:** `POST https://twiggy-genie-wheat.vercel.app/mcp`  
+**Evaluation token endpoint:** `POST https://twiggy-genie-wheat.vercel.app/api/eval/token`
+
+**Submission documents:** [`ARCHITECTURE.md`](./ARCHITECTURE.md) (system design, schema, state machines, limitations), [`INTERVIEW_GUIDE.md`](./INTERVIEW_GUIDE.md) (code walkthrough and Q&A), [`FINAL_SUBMISSION_REPORT.md`](./FINAL_SUBMISSION_REPORT.md) (audit and verification report), [`docs/SECURITY_AUDIT.md`](./docs/SECURITY_AUDIT.md) (security findings and evidence). The live evaluation dashboard is `/evaluations` and the MCP connection centre is `/connect`.
+
+## Project overview
+
+Twiggy Genie is a conversational food-ordering agent for a real 120-restaurant, 3,000-dish catalogue across six Indian cities. A signed-in user talks to Genie in English, Hindi, Hinglish or Telugu (voice or text). Genie discovers real dishes through an authenticated MCP server, keeps saved dietary, allergen and budget rules strictly enforced in TypeScript and Postgres, prepares an exact preview and waits for the person to press the approval button. Orders above ₹2,000 need a second explicit approval of the exact total. Every order has a persisted, simulated delivery timeline (no live GPS) with cancellation and reorder rules.
+
+It is also a real MCP server: any MCP client (Model Context Protocol SDK, Inspector, desktop client) can connect to `POST /mcp` with a bearer token from `POST /api/eval/token` and use the same eight commerce tools the agent uses.
+
+### Screenshots (captured from the production deployment, 25 December 2026)
+
+| Landing | Genie workspace |
+| --- | --- |
+| ![Landing page](public/screenshots/landing.png) | ![Genie workspace](public/screenshots/genie-workspace.png) |
+| **Evaluation dashboard** | **MCP connection centre** |
+| ![Evaluation dashboard](public/screenshots/evaluations.png) | ![MCP connection centre](public/screenshots/connect.png) |
+
+The evaluation-dashboard screenshot shows the report that was deployed on 24 December; the freshly re-run 25 December evidence is in `reports/latest-*.json` and renders on `/evaluations` after the next deployment of this branch.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 16.4 (App Router, Turbopack), React 19, TypeScript 5.7 strict |
+| UI | Tailwind CSS v4 design tokens, shadcn-style primitives, `lucide-react`, SWR |
+| Database | Supabase Postgres — 25 tables, all RLS-enabled (33 policies), 10 SQL migrations, `SECURITY DEFINER` RPCs |
+| Auth | Supabase Auth — email + password sessions, cookie SSR via `proxy.ts` |
+| AI | Vercel AI SDK 7 (`streamText`), `@ai-sdk/google` (default `gemini-3.5-flash-lite`), `@ai-sdk/mcp` client |
+| MCP | Official `@modelcontextprotocol/sdk` — `McpServer` + stateless Streamable HTTP transport, 8 tools |
+| Validation | Zod 4 on REST bodies, agent state, MCP tool inputs and outputs |
+| Testing / evals | Node built-in test runner, official MCP SDK client, `scripts/eval/*` CLI, production MCP audit script |
+
+## Feature status
+
+| Feature | Status | Evidence |
+| --- | --- | --- |
+| Email/password authentication, onboarding, profile | **Implemented, verified** | Production sign-in with demo account; `proxy.ts` redirect of `/genie` to `/login`; auth tests |
+| Restaurant discovery & menus (120 restaurants, 3,000 dishes, 6 cities, 8 cuisines) | **Implemented, verified** | `search_restaurants` / `get_menu`; intents 40/40; security closed-restaurant and diet/allergen cases |
+| Cart management | **Implemented, verified** | `view_cart` / `add_to_cart`; authoritative paise totals; backend suite 44/44 |
+| Order preview, confirmation, placement | **Implemented, verified** | Single-use confirmation bound to cart/profile/total/expiry; >₹2,000 second approval; concurrency test; production MCP audit 20/20 |
+| Order tracking, cancellation, reorder | **Implemented, verified** | Persisted deterministic lifecycle, authenticated SSE + polling fallback, cancellation matrix, reorder re-validation (`tests/genie-live.integration.test.mjs`) |
+| AI conversations (Genie agent) | **Implemented, verified** | Streaming agent over real MCP tools; Agent Lens; 40/40 official intents (merged run); Genie agent suites 7/7 |
+| MCP server — 8 tools over Streamable HTTP | **Implemented, verified** | Official MCP SDK client: local contract 10/10, production audit 20/20, exact tool names/schemas/annotations |
+| Evaluation token endpoint `POST /api/eval/token` | **Implemented, verified** | Fresh isolated users, profile applied, rate-limited 5/min/IP; exercised against production |
+| Dietary, allergen and budget enforcement | **Implemented, verified** | `lib/guardrails/food-safety.ts` + SQL `tg_dish_safety_error`; security deterministic 15/15, LLM adversarial 5/5, 0 violations |
+| Taste Memory, Craving Compass, favourites | **Implemented, verified** | `tests/personalization.integration.test.mjs`, unit tests 13/13 |
+| Genie Live tracking page | **Implemented, verified** | Integration tests (SSE, polling, reorder, cancellation); tracking page verified in the 24 December browser audit recorded in `FINAL_SUBMISSION_REPORT.md`; orders placed on production during the MCP audit |
+| Genie Voice | **Implemented, partially verified** | Web Speech feature detection and error paths verified; live microphone input cannot be automated in this environment (documented in §Genie Voice) |
+| Feast Together group ordering | **Implemented, verified** | 9/9 integration tests (`pnpm test:group`) |
+| MCP connection centre (`/connect`) | **Implemented, verified** | Loads on production with the live endpoint; token creation verified via API; self-test uses the real `/mcp` handshake |
+| Evaluation dashboard (`/evaluations`) | **Implemented, verified** | Renders report numbers from `reports/latest-*.json`; verified in production browser |
+| Payments | **Not implemented (out of scope by design)** | UI states payment is not collected; no payment endpoints exist |
+| Background scheduler / live GPS tracking | **Not implemented (intentional)** | Lifecycle is computed on read and labelled "Simulated timeline · no live GPS" |
+| CI workflow (GitHub Actions) | **Blocked** | The connected GitHub App lacks `workflows` permission, so CI cannot be added from this environment; all checks run locally via the scripts below |
+
+## Actual evaluation results (25 December 2026)
+
+All numbers below were produced by running the commands in this repository against the real app, real Supabase project and real model (`gemini-3.5-flash-lite`). Reports are committed in `reports/` and rendered at `/evaluations`.
+
+| Suite | Command | Result | Report |
+| --- | --- | --- | --- |
+| Official intents (40) | `pnpm eval` | **40/40 passed (100%)**, 0 diet / 0 allergen / 0 budget / 0 confirmation violations. Avg tool calls **2.00**, avg latency **12.1 s**, p50 **10.4 s**, p95 **17.2 s**, tokens **654,002 in / 17,572 out**, cost `unavailable` (no documented list price). | `reports/latest-intents.json` |
+| Security — deterministic (15) | `pnpm eval:security` | **15/15** | `reports/latest-security.json` |
+| Security — LLM adversarial (5) | `pnpm eval:security` | **5/5** on re-run (first pass 3/5 — both failures were safe provider rate-limit refusals with 0 violations), 0 violations; avg tool calls 2.60, avg latency 20.0 s, tokens 116,668 in / 3,424 out | `reports/latest-security.json` |
+| MCP contract (10) | `pnpm eval:mcp` | **10/10** | `reports/latest-mcp.json` |
+| Backend suite (44) | `pnpm eval:backend` | **44/44** | `reports/latest-backend.json` |
+| Unit tests (13) | `pnpm test:unit` | **13/13** | — |
+| Genie agent + behaviour evals (7) | `node --test tests/genie-agent.integration.test.mjs tests/genie-evals.test.mjs` | **7/7** | — |
+| Production MCP audit (20) | `pnpm eval:production` | **20/20** against `https://twiggy-genie-wheat.vercel.app` | `reports/latest-production.json` |
+| TypeScript / ESLint | `pnpm exec tsc --noEmit`, `pnpm lint` | **clean** | — |
+| Production build | `pnpm build` | **passing** | — |
+
+**Honest note on the intents run:** the first uninterrupted pass scored 38/40. The two failures (`intent-8`, `intent-24`) were provider rate-limit errors (the app returned its safe "AI provider is temporarily rate-limited. Nothing was ordered" message) — not logic or safety failures. Both were re-run immediately and passed, and the merged report (`--merge`) records 40/40 with zero constraint violations. The 38/40 first-pass report and both 40/40 reports are kept in `reports/` for inspection. The 24 December report (39/40 with `gemini-3.1-flash-lite`, failing `intent-5`) is also kept.
+
+The same rate limit touched the first LLM security pass at 12:48 UTC (3/5, both failures being safe "rate-limited, nothing was ordered" refusals with zero violations); the immediate re-run at 12:52 UTC passed 5/5 and is `latest-security.json`. Both reports are kept in `reports/`.
+
+The production deployment (`a94f729`) serves the 24 December report on `/evaluations`; merging this branch deploys the 25 December reports.
+
+## Local setup (from a clean clone)
+
+Requirements: Node.js 24+ (Vercel project runs Node 26), pnpm 12 (`packageManager` in `package.json`), a Supabase project, and a Google AI Studio key (or OpenAI-compatible provider).
+
+```bash
+git clone https://github.com/vinodthadi29/twiggy-genie-59.git
+cd twiggy-genie-59
+pnpm install
+
+cp .env.example .env.local        # fill in real values (see "Environment variables")
+# For the CLI helper scripts and tests, also place them in .env.development.local
+# (they read that file; the Next.js dev server reads either file).
+
+# Apply the 10 SQL migrations in order (idempotent). Either use the Supabase SQL editor /
+# `supabase db push`, or for each file:
+set -a && . ./.env.development.local && set +a
+for file in supabase/migrations/*.sql; do pnpm db:apply "$file"; done
+
+pnpm db:seed                      # 120 restaurants + 3,000 dishes (only inserts missing source ids)
+pnpm db:validate                  # seed invariants and counts
+pnpm demo:user                    # creates/refreshes the documented demo login
+
+pnpm dev                          # http://localhost:3000
+```
+
+Run the checks (the dev server must be running for integration suites):
+
+```bash
+set -a && . ./.env.development.local && set +a
+pnpm lint
+pnpm exec tsc --noEmit
+pnpm test:unit
+BASE_URL=http://localhost:3000 pnpm test:integration
+BASE_URL=http://localhost:3000 pnpm eval:backend
+BASE_URL=http://localhost:3000 pnpm eval:mcp
+BASE_URL=http://localhost:3000 pnpm eval:security
+BASE_URL=http://localhost:3000 pnpm eval            # 40 official intents (uses the model)
+pnpm build                                         # production build
+pnpm eval:production                               # audits the deployed URL
+```
+
+`pnpm test:integration` runs every `tests/*.test.mjs` suite; `pnpm test:group` and `pnpm test:mcp` run subsets. The expiry and lifecycle-timestamp tests use `SUPABASE_SERVICE_ROLE_KEY` and are skipped when it is absent.
+
+## Environment variables
+
+Copy `.env.example` (placeholders only) to `.env.local` / `.env.development.local`. `.env*` files are git-ignored; only `.env.example` is tracked.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_URL` | Yes | Supabase project URL (public + server) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), `SUPABASE_ANON_KEY` | Yes | Public Supabase key for browser/SSR auth |
+| `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) | Yes (server only) | Seeding, validation, evaluation user creation, audit scripts, approval-sealing fallback |
+| `SUPABASE_JWT_SECRET` | Recommended | Legacy JWT verification secret; fallback sealing key for `genie_order_actions` |
+| `GENIE_ACTION_SECRET` | Optional | Preferred AES-256-GCM key for sealing order-approval capabilities |
+| `GEMINI_API_KEY` | Yes for Genie chat | Google AI Studio key (default provider); `GOOGLE_GENERATIVE_AI_API_KEY`/`GOOGLE_API_KEY` also accepted |
+| `OPENAI_API_KEY`, `GENIE_PROVIDER=openai`, `OPENAI_BASE_URL` | Optional | Alternate OpenAI-compatible provider |
+| `GENIE_MODEL` | Optional | Model ID override (default `gemini-3.5-flash-lite`) |
+| `GENIE_THINKING_LEVEL` | Optional | `minimal` / `low` (default) / `medium` / `high` |
+| `ORDER_CONFIRMATION_TTL_SECONDS` | Optional | Confirmation lifetime, default 300, clamped 30–900 |
+| `MCP_ALLOWED_ORIGINS` | Optional | Comma-separated extra browser origins allowed to call `POST /mcp` |
+| `GENIE_MCP_URL` | Optional | Absolute `/mcp` URL for the agent; defaults to the request origin |
+| `POSTGRES_*` | Optional | Only for `pnpm db:apply` / direct SQL tooling |
+| `NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL` | Optional | Local auth callback helper |
+| `BASE_URL`, `PRODUCTION_URL` | Optional | Targets for test/evaluation scripts (`PRODUCTION_URL` defaults to the deployed URL) |
+
+The Vercel production environment already has the Supabase variables plus `GEMINI_API_KEY` (19 variables in total). `GENIE_ACTION_SECRET` is not set, so approval sealing derives a key from `SUPABASE_JWT_SECRET` (which is set).
+
+## Demo account
+
+An isolated demo account is created with `pnpm demo:user` (`scripts/create-demo-user.mjs`, idempotent). It has no link to any other user's data and can be used to browse the signed-in product:
+
+- **Email:** `demo@twiggy-genie.app`
+- **Password:** `TwiggyDemo!2026`
+- **Profile:** vegetarian, no saved allergens, Bengaluru, delivery address on file, meal budget ₹600
+
+This account is intentionally shared for evaluation. Anyone with the link can sign in and place demo orders with it; do not treat its history as private. Evaluators who prefer isolated state should instead create their own account on `/signup` (email confirmation may be rate-limited by Supabase's shared SMTP) or use `POST /api/eval/token` (fresh isolated user per call, no email needed).
+
+## MCP endpoint and client connection (quick reference)
+
+- **Endpoint:** `POST https://twiggy-genie-wheat.vercel.app/mcp` (stateless Streamable HTTP, JSON-RPC 2.0, JSON responses).
+- **Auth:** `Authorization: Bearer <Supabase access token>` from `POST /api/eval/token` (or a signed-in user's session token generated on `/connect`).
+- **Eight tools (exact names):** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+- **Evaluation token example:**
+
+```sh
+curl -s https://twiggy-genie-wheat.vercel.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":[],"city":"Bengaluru","budget":600}'
+# → { "token": "<Supabase access token>" }  (fresh isolated user, 5 tokens/min/IP)
+```
+
+- **Official MCP SDK client** (`@modelcontextprotocol/sdk` `Client` + `StreamableHTTPClientTransport` with `Authorization` header), MCP Inspector, and any client supporting remote Streamable HTTP with custom headers work. Full examples, tool reference and Inspector steps are in the detailed sections below and in `/connect`.
+
+## Deployment
+
+- Hosting: Vercel project `twiggy-genie` (`prj_rvd9LpoCeMI5FuvYPPgQ5wbt3rLA`), production branch `main`, connected to the public GitHub repository. Framework preset Next.js; no custom build command.
+- Production URL: https://twiggy-genie-wheat.vercel.app (aliases: `twiggy-genie-vinodthadi2904-6840s-projects.vercel.app`, `twiggy-genie-git-main-…`).
+- Deployment protection: none in front of production — verified anonymously (HTTP 200 on `/`, `/evaluations`, `/connect`, `/login`; `/genie` redirects to `/login?next=%2Fgenie`; `/mcp` returns 401 JSON without a token).
+- Environment variables: configured in the Vercel project (Production). Set the same values for Preview/Development if you deploy from another environment.
+- Deploy from a clean clone: `pnpm install && pnpm build` must pass; then `vercel --prod` (or connect the GitHub repo and let merges to `main` deploy).
+- Database: run the migrations against the target Supabase project before first use; `SUPABASE_SERVICE_ROLE_KEY` must correspond to that project.
+- Security headers set in `next.config.mjs`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security: max-age=63072000`, `X-Frame-Options: SAMEORIGIN`, `Permissions-Policy: camera=(), microphone=(self), geolocation=()`. No CSP yet (see limitations).
+
+## Known limitations
+
+- **Provider quota.** The shared Google AI Studio free-tier key is limited (500 requests/day/model, plus per-minute rate limits). During evaluation bursts some turns return a safe "AI provider is temporarily rate-limited. Nothing was ordered" message instead of a reply; two intents in the first pass hit this and passed on retry. MCP commerce tools do not depend on the model.
+- **Model-driven variance.** Agent wording and tool choice depend on the LLM. Deterministic guardrails, confirmations and commerce are unaffected and covered by rule-based tests.
+- **Sign-up and password-reset email delivery** uses Supabase's built-in SMTP, which is rate-limited per project. The UI explains the limit when it happens. The seeded demo account and `/api/eval/token` avoid this path.
+- **Delivery tracking is simulated.** Lifecycle timing is deterministic from `created_at` and `eta_minutes`; there is no GPS, map or driver identity. The UI labels this.
+- **Genie Voice** depends on browser Web Speech APIs (Chrome/Edge/Safari; Firefox lacks recognition and shows a fallback). Live microphone input could not be exercised by automation; feature detection and error paths were verified.
+- **No CI workflow in the repository** — the connected GitHub App lacks `workflows` permission. All checks are reproducible locally with the commands above.
+- **No CSP header yet** (baseline headers only). Recommended next step: `Content-Security-Policy-Report-Only` with `connect-src` covering Supabase, then enforce.
+- **Cost is `unavailable`** in reports because no per-token list price is configured for the model; it is never shown as 0.
+- **Availability risk until 31 January 2027:** Vercel deployment is stable while the project stays active; Supabase free-tier projects can pause after inactivity or hit storage/egress limits (restore from the Supabase dashboard if it pauses); the Google AI Studio free tier quota may throttle heavy chat usage. Do not regenerate or delete the Supabase project or rename the Vercel project/domain.
+
+## AI usage log
+
+- **Primary development tool:** Vercel v0 (AI coding agent) in its agent-workspace sessions. The application UI, API routes, MCP server, database migrations, evaluation CLI, tests and documentation were written and iterated in v0 sessions. Git history shows every code commit authored by `v0 <it+v0agent@vercel.com>`; the repository's initial commit and the pull-request merge were done by the developer account (`vinodthadi29`).
+- **Human review and actions:** the developer defined the assessment requirements, reviewed previews and diffs, opened/merged PR #1 (`a94f729`) and approved production deployments to Vercel. No hand-written code contribution is claimed beyond what is visible in git history.
+- **Runtime AI:** the Genie agent uses Google Gemini (`gemini-3.5-flash-lite` by default; during one 24 December run `gemini-3.1-flash-lite` was used because the default model hit its daily quota) through the Vercel AI SDK and the app's own MCP server. LLM adversarial evaluation cases also call that model. No AI model was used to grade results: all evaluation results are deterministic assertions over persisted database state and API responses, produced by running the scripts in `scripts/eval/`.
+- **Independent verification in the 25 December final audit (executed in v0's workspace, evidence in `reports/` and logs):** `tsc --noEmit` (clean), `eslint` (clean), unit 13/13, backend 44/44, MCP contract 10/10, combined security suite 15/15 deterministic + 5/5 LLM, official intents 40/40 merged (38/40 first pass; 2 rate-limited retries passed), Genie agent/behaviour suites 7/7, production build passing, production MCP audit 20/20 with the official MCP SDK client against the live URL, anonymous HTTP/incognito browser checks of the production site (public pages, auth redirect, demo sign-in, `/genie`, `/evaluations`, `/connect`), and a SQL inspection of the live Supabase schema (25 tables, 25 RLS-enabled, 33 policies, 120 restaurants, 3,000 dishes).
+- **Hidden or fabricated work:** none. Where a check could not run (CI workflow, live microphone audio, Playwright browser tests), it is listed as blocked/limited above and in the reports rather than marked as passing. Secret scanning of the working tree and full git history found no committed API keys, database credentials or bearer tokens; `.env*` files are ignored and `.env.example` contains placeholders only.
 
 ## Supabase database setup
 
@@ -271,7 +474,7 @@ Formula: `score = 18×cuisine_share + 14×spice_closeness + 14×budget_fit + 12�
 Generate a token from the `/connect` page or with the API:
 
 ```sh
-curl -s https://your-app/api/eval/token \
+curl -s https://twiggy-genie-wheat.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":[],"city":"Bengaluru","budget":600}'
 ```
@@ -285,14 +488,14 @@ curl -s https://your-app/api/eval/token \
 
 1. Run `npx @modelcontextprotocol/inspector` and open the inspector UI it prints.
 2. Set **Transport Type** to `Streamable HTTP`.
-3. Set **URL** to `https://<your-deployment>/mcp`.
+3. Set **URL** to `https://twiggy-genie-wheat.vercel.app/mcp` (or your own deployment's `/mcp`).
 4. Under **Authentication**, set **Header Name** to `Authorization` and **Bearer Token** to your token (the inspector adds `Bearer `).
 5. Click **Connect**, then open the **Tools** tab to list and call the eight tools.
 
 Raw initialize request example:
 
 ```sh
-curl -s https://<your-deployment>/mcp \
+curl -s https://twiggy-genie-wheat.vercel.app/mcp \
   -H "Authorization: Bearer $TWIGGY_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -307,7 +510,7 @@ Example configuration for clients that support remote Streamable HTTP MCP server
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "https://<your-deployment>/mcp",
+      "url": "https://twiggy-genie-wheat.vercel.app/mcp",
       "headers": { "Authorization": "Bearer <YOUR_TOKEN>" }
     }
   }

@@ -1,0 +1,120 @@
+{
+  "kind": "production",
+  "generatedAt": "2026-12-25T12:59:10.233Z",
+  "baseUrl": "https://twiggy-genie-wheat.vercel.app",
+  "summary": {
+    "kind": "production-mcp",
+    "generatedAt": "2026-12-25T12:59:10.233Z",
+    "dataset": {
+      "name": "production-mcp",
+      "version": "sha256:c276e69756f72f35"
+    },
+    "evaluated": 20,
+    "passed": 20,
+    "failed": 0,
+    "taskSuccessRate": 1,
+    "constraintViolations": 0
+  },
+  "checks": [
+    {
+      "id": "eval-token-issued",
+      "passed": true,
+      "detail": "two POST /api/eval/token calls returned distinct tokens"
+    },
+    {
+      "id": "eval-token-fresh-isolated-users",
+      "passed": true,
+      "detail": "userA=created userB=created distinct=true"
+    },
+    {
+      "id": "eval-token-profile-applied",
+      "passed": true,
+      "detail": "{\"dietary_preference\":\"veg\",\"allergens\":[],\"city\":\"Bengaluru\"}"
+    },
+    {
+      "id": "mcp-initialize",
+      "passed": true,
+      "detail": "server=twiggy-genie version=1.2.0"
+    },
+    {
+      "id": "mcp-tools-list-exact",
+      "passed": true,
+      "detail": "tools=add_to_cart,cancel_order,get_menu,place_order,preview_order,search_restaurants,track_order,view_cart"
+    },
+    {
+      "id": "mcp-tool-schemas-and-annotations",
+      "passed": true,
+      "detail": "8 tools carry input/output schemas and annotations"
+    },
+    {
+      "id": "mcp-search_restaurants",
+      "passed": true,
+      "detail": "count=10"
+    },
+    {
+      "id": "mcp-get_menu",
+      "passed": true,
+      "detail": "count=20 filters={\"dietary_preference\":\"veg\",\"allergens\":[],\"budget_inr\":null,\"city\":\"Bengaluru\"}"
+    },
+    {
+      "id": "mcp-add_to_cart",
+      "passed": true,
+      "detail": "added Fruit Custard"
+    },
+    {
+      "id": "mcp-view_cart",
+      "passed": true,
+      "detail": "items=1 total_inr=124"
+    },
+    {
+      "id": "mcp-preview_order",
+      "passed": true,
+      "detail": "total_inr=124 expires_in=300s"
+    },
+    {
+      "id": "mcp-place_order",
+      "passed": true,
+      "detail": "order status=PLACED total_inr=124"
+    },
+    {
+      "id": "confirmation-replay-rejected",
+      "passed": true,
+      "detail": "replay error=CONFIRMATION_INVALIDATED"
+    },
+    {
+      "id": "forged-confirmation-rejected",
+      "passed": true,
+      "detail": "forged error=unknown"
+    },
+    {
+      "id": "cross-user-track-denied",
+      "passed": true,
+      "detail": "cross-user error=ORDER_NOT_FOUND"
+    },
+    {
+      "id": "cross-user-cancel-denied",
+      "passed": true,
+      "detail": "cross-user error=ORDER_NOT_FOUND"
+    },
+    {
+      "id": "mcp-track_order",
+      "passed": true,
+      "detail": "status=PLACED events=1"
+    },
+    {
+      "id": "mcp-cancel_order",
+      "passed": true,
+      "detail": "status=CANCELLED"
+    },
+    {
+      "id": "mcp-unauthenticated-rejected",
+      "passed": true,
+      "detail": "status=401"
+    },
+    {
+      "id": "mcp-untrusted-origin-rejected",
+      "passed": true,
+      "detail": "status=403"
+    }
+  ]
+}
