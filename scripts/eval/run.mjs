@@ -240,10 +240,10 @@ async function main() {
     const { summary: intentsSummary, results: intentResults, dataset } = await runIntentsSuite(service, meta)
     log(formatSummary(intentsSummary))
     log(`[eval] dataset ${dataset.version} (${dataset.evaluated}/${dataset.totalInDataset} intents)`)
-    log(`[eval] security suites: ${cases.filter((item) => item.passed).length}/${cases.length} deterministic, ${llmResults.filter((item) => item.passed).length}/${llmResults.length} LLM`)
     const { cases, deterministicSummary, llmResults, llmSummary } = await runSecuritySuite(service, meta)
     log(formatSummary(deterministicSummary))
     if (llmSummary) log(formatSummary(llmSummary))
+    log(`[eval] security suites: ${cases.filter((item) => item.passed).length}/${cases.length} deterministic, ${llmResults.filter((item) => item.passed).length}/${llmResults.length} LLM`)
 
     const report = {
       kind: 'all',

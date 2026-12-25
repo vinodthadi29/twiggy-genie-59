@@ -15,11 +15,13 @@
     "eval:security": "node scripts/eval/run.mjs --mode=security",
     "eval:mcp": "node scripts/eval/run.mjs --mode=mcp",
     "eval:backend": "node scripts/eval/run.mjs --mode=backend",
+    "eval:production": "node scripts/eval/production-mcp.mjs",
     "lint": "eslint .",
     "start": "next start",
     "db:seed": "node scripts/seed-dataset.mjs",
     "db:validate": "node scripts/validate-seed.mjs",
-    "db:apply": "node scripts/apply-sql.mjs"
+    "db:apply": "node scripts/apply-sql.mjs",
+    "demo:user": "node scripts/create-demo-user.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "4.0.148",
